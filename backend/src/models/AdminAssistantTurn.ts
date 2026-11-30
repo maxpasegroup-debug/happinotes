@@ -1,4 +1,5 @@
 import { Schema, model } from 'mongoose';
+import { adminPages } from '../services/adminNavigation';
 
 const proposal = new Schema({
   recordKind: { type: String, enum: ['content', 'bite'], required: true },
@@ -18,6 +19,15 @@ const schema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
   sources: [String],
+  navigation: new Schema({
+    label: { type: String, required: true },
+    href: { type: String, enum: adminPages.map(page => page.href), required: true },
+    automatic: { type: Boolean, default: false },
+  }, { _id: false }),
+  networkReport: new Schema({
+    scope: { type: String, enum: ['customers', 'blocked', 'deletions'], required: true },
+    query: String, limit: Number, ip: Boolean, location: Boolean,
+  }, { _id: false }),
   proposal,
 }, { timestamps: true });
 schema.index({ owner: 1, _id: -1 });

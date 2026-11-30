@@ -5,6 +5,7 @@ import { revokeCustomerSession, sessionHistory } from '../services/accountSessio
 import type { Request, Response, NextFunction } from 'express';
 import { isValidObjectId } from 'mongoose';
 import { User } from '../models/User';
+import { userSecurityFilter } from '../services/userSecurityFilter';
 import { randomUUID } from 'crypto';
 import { UserDevice } from '../models/UserDevice';
 import { DeviceReferenceCache } from '../models/DeviceReferenceCache';
@@ -93,9 +94,7 @@ export async function listUserSecurity(req: Request, res: Response, next: NextFu
       return;
     }
     const page = Math.max(1, Math.min(100000, Number.parseInt(String(req.query.page || '1'), 10) || 1));
-    const search = clean(req.query.query, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const filter: Record<string, unknown> = { role: 'user' };
-    if (search) filter.$or = [{ name: { $regex: search, $options: 'i' } }, { email: { $regex: search, $options: 'i' } }];
+    const filter = await userSecurityFilter(req.query.cohort, req.query.query);
     const [users, total] = await Promise.all([
       User.find(filter).select('_id name email blocked banExpiresAt banReason deletionState sessionVersion activeLoginSessionId vpnDetectionCount vpnLastDetectedAt vpnLastIp +moderationHistory +loginHistory').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 7).limit(7).lean(),
       User.countDocuments(filter),
