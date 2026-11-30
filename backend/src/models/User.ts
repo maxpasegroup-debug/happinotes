@@ -57,6 +57,7 @@ export interface IUser extends Document {
    * this before any cleanup so existing JWTs are rejected by middleware.
    */
   deletionState: AccountDeletionState;
+  adminErasureLeaseUntil?: Date;
   deletionRequestedAt?: Date;
   deletionCompletedAt?: Date;
   createdAt: Date;
@@ -122,6 +123,7 @@ const userSchema = new Schema<IUser>(
     vpnLastIp: String,
     sessionVersion: { type: Number, default: 0, min: 0 },
     deletionState: { type: String, enum: ['active', 'pending', 'completed'], default: 'active', index: true },
+    adminErasureLeaseUntil: { type: Date, select: false },
     deletionRequestedAt: Date,
     deletionCompletedAt: Date,
   },

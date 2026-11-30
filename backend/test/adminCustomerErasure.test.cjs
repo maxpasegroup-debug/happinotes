@@ -15,12 +15,17 @@ const { StorePurchase } = require('../dist/models/StorePurchase');
 const { SubscriptionPurchase } = require('../dist/models/SubscriptionPurchase');
 const { SecurityBlock } = require('../dist/models/SecurityBlock');
 const { eraseCustomerData } = require('../dist/services/accountDeletionWorker');
+const { confirmRelatedRecordOwner } = require('../dist/services/accountDeletion');
 const { securityKey } = require('../dist/services/vpnSecurity');
 
-// Uses a fresh loopback replica set; never reads the application's database URI.
-test('admin erase is atomic, scoped, repeatable, and retains detached claims and blocks', {
-  skip: process.env.HAPPINOTES_TEST_MONGOD ? false : 'Set HAPPINOTES_TEST_MONGOD to a local mongod executable',
-}, async t => {
+// Each topology uses a fresh loopback database.
+for (const topology of ['standalone', 'replica set']) {
+  test('admin erase on ' + topology, {
+    skip: process.env.HAPPINOTES_TEST_MONGOD ? false : 'Set HAPPINOTES_TEST_MONGOD to a local mongod executable',
+  }, t => verifyErasure(t, topology === 'replica set'));
+}
+
+async function verifyErasure(t, replica) {
   const dir = await mkdtemp(join(tmpdir(), 'hn-erasure-db-'));
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
@@ -28,8 +33,8 @@ test('admin erase is atomic, scoped, repeatable, and retains detached claims and
   const address = '127.0.0.1:' + socket.address().port;
   await new Promise(resolve => socket.close(resolve));
   const server = spawn(process.env.HAPPINOTES_TEST_MONGOD, [
-    '--dbpath', dir, '--bind_ip', '127.0.0.1', '--port', address.split(':')[1], '--replSet', 'qa',
-    '--oplogSize', '24', '--wiredTigerCacheSizeGB', '0.25', '--logpath', join(dir, 'mongod.log'),
+    '--dbpath', dir, '--bind_ip', '127.0.0.1', '--port', address.split(':')[1], ...(replica ? ['--replSet', 'qa', '--oplogSize', '24'] : []),
+    '--wiredTigerCacheSizeGB', '0.25', '--logpath', join(dir, 'mongod.log'),
   ]);
   const stopped = once(server, 'exit');
   t.after(async () => {
@@ -40,9 +45,9 @@ test('admin erase is atomic, scoped, repeatable, and retains detached claims and
   const boot = new mongoose.mongo.MongoClient('mongodb://' + address + '/?directConnection=true');
   try {
     await boot.connect();
-    await boot.db('admin').command({ replSetInitiate: { _id: 'qa', members: [{ _id: 0, host: address }] } });
+    if (replica) await boot.db('admin').command({ replSetInitiate: { _id: 'qa', members: [{ _id: 0, host: address }] } });
   } finally { await boot.close(); }
-  await mongoose.connect('mongodb://' + address + '/qa?replicaSet=qa');
+  await mongoose.connect('mongodb://' + address + (replica ? '/qa?replicaSet=qa' : '/qa'));
   const owned = [UserDevice, UserNetwork, PasswordResetToken, AccountDeletionReauth, AccountDeletionRequest];
   await Promise.all([User, Otp, ...owned, StorePurchase, SubscriptionPurchase, SecurityBlock].map(model => model.init()));
 
@@ -63,15 +68,32 @@ test('admin erase is atomic, scoped, repeatable, and retains detached claims and
     { kind: 'ip', key: 'old-hash', userId: id, active: false },
     { kind: 'installation', key: 'shared-install-hash', userId: other, reason: 'separate restriction', active: true }]);
 
-  const failure = t.mock.method(UserNetwork, 'deleteMany', async () => { throw Error('simulated write failure'); });
-  await assert.rejects(eraseCustomerData(String(id)), /simulated write failure/);
-  assert.ok(await User.exists({ _id: id }));
-  assert.ok(await UserDevice.exists({ userId: id }));
-  failure.mock.restore();
   await assert.rejects(eraseCustomerData(String(other)), { statusCode: 403 });
   await AccountDeletionRequest.updateOne({ userId: id }, { $set: { status: 'processing', leaseUntil: new Date(Date.now() + 60000) } });
   await assert.rejects(eraseCustomerData(String(id)), { statusCode: 409 });
+  assert.ok(await UserDevice.exists({ userId: id }));
+  assert.equal(await User.exists({ _id: id, adminErasureLeaseUntil: { $exists: true } }), null);
   await AccountDeletionRequest.updateOne({ userId: id }, { $set: { status: 'blocked_policy' }, $unset: { leaseUntil: 1 } });
+
+  let concurrentError;
+  const failure = t.mock.method(UserNetwork, 'deleteMany', async () => {
+    if (!replica) {
+      try { await eraseCustomerData(String(id)); }
+      catch (error) { concurrentError = error; }
+    }
+    throw Error('simulated write failure');
+  });
+  await assert.rejects(eraseCustomerData(String(id)), replica ? /simulated write failure/ : { statusCode: 503 });
+  assert.ok(await User.exists({ _id: id }));
+  if (replica) {
+    assert.ok(await UserDevice.exists({ userId: id }));
+  } else {
+    assert.equal(concurrentError?.statusCode, 409);
+    assert.equal(await UserDevice.exists({ userId: id }), null);
+    assert.ok(await User.exists({ _id: id, deletionState: 'pending', email }));
+    assert.equal(await confirmRelatedRecordOwner(id), false);
+  }
+  failure.mock.restore();
   await eraseCustomerData(String(id));
   await eraseCustomerData(String(id));
   assert.equal(await User.exists({ _id: id }), null);
@@ -94,4 +116,4 @@ test('admin erase is atomic, scoped, repeatable, and retains detached claims and
   for (const key of ['keep-hash', 'install-hash', securityKey('email', email)]) {
     assert.ok(await SecurityBlock.exists({ key, active: true, reason: { $ne: email }, userId: { $exists: false } }));
   }
-});
+}

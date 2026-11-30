@@ -50,7 +50,7 @@ export async function recordVpnDetection(userId: string, report: DeviceSecurity,
     const count = (user.vpnDetectionCount || 0) + (counted ? 1 : 0);
     const banned = count >= VPN_BAN_THRESHOLD;
     const now = new Date();
-    const updated = await User.findOneAndUpdate({ _id: userId, $or: [{ sessionVersion: user.sessionVersion ?? 0 }, ...((user.sessionVersion ?? 0) === 0 ? [{ sessionVersion: { $exists: false } }] : [])] }, {
+    const updated = await User.findOneAndUpdate({ _id: userId, adminErasureLeaseUntil: { $exists: false }, $or: [{ sessionVersion: user.sessionVersion ?? 0 }, ...((user.sessionVersion ?? 0) === 0 ? [{ sessionVersion: { $exists: false } }] : [])] }, {
       $inc: { sessionVersion: 1, ...(counted ? { vpnDetectionCount: 1 } : {}) },
       $unset: { activeLoginSessionId: 1 },
       $set: { ...(counted ? { vpnLastDetectedAt: now, vpnLastIp: publicAddress(ip) || '' } : {}), ...(banned ? { blocked: true, banExpiresAt: null, banReason: 'VPN policy: five separate detections.' } : {}) },
@@ -73,8 +73,12 @@ export async function preserveVpnBlocks(user: IUser, session?: ClientSession) {
   const keys = (user.vpnInstallationKeys || []).map(key => ['installation', key]);
   if (user.email) keys.push(['email', securityKey('email', user.email)]);
   for (const [kind, key] of keys) {
-    if (session && await SecurityBlock.exists({ kind, key, active: true }).session(session)) continue;
-    await SecurityBlock.updateOne({ kind, key }, { $set: { active: true, userId: user._id, reason: 'VPN policy: five separate detections.', actor: 'system:vpn' } }, { upsert: true, session });
+    const block = { active: true, userId: user._id, reason: 'VPN policy: five separate detections.', actor: 'system:vpn' };
+    // Preserve the owner of an existing active block, including on retries after detachment.
+    const inserted = await SecurityBlock.updateOne({ kind, key }, { $setOnInsert: block }, { upsert: true, session });
+    if (!inserted.upsertedCount) {
+      await SecurityBlock.updateOne({ kind, key, active: { $ne: true } }, { $set: block }, { session });
+    }
   }
 }
 export async function checkVpnLogin(user: IUser, input: unknown, ip?: string): Promise<string | undefined> {

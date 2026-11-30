@@ -94,7 +94,10 @@ test('the atomic account ban blocks a fresh email on the same installation witho
 });
 test('account deletion preserves active hashed installation and email bans before removing identifiers', async () => {
   const blocks = [];
-  mock.method(SecurityBlock, 'updateOne', async (filter, update) => blocks.push({ ...filter, ...update.$set }));
+  mock.method(SecurityBlock, 'updateOne', async (filter, update) => {
+    blocks.push({ ...filter, ...update.$setOnInsert });
+    return { upsertedCount: 1 };
+  });
   await preserveVpnBlocks({ _id: userId, blocked: true, vpnDetectionCount: 5, vpnInstallationKeys: ['key'], email: 'user@example.test' });
   assert.deepEqual(blocks.map(item => item.kind), ['installation', 'email']);
   assert.equal(blocks[1].key, securityKey('email', 'user@example.test'));

@@ -7,6 +7,7 @@ import { emitAccountDeletionsChanged } from './realtime';
 import { randomUUID } from 'crypto';
 import { AccountDeletionReauth, AccountDeletionRequest, Otp, User } from '../models';
 import { IAccountDeletionRequest } from '../models/AccountDeletionRequest';
+import type { IUser } from '../models/User';
 import { PasswordResetToken } from '../models/passwordResetToken';
 import { StorePurchase } from '../models/StorePurchase';
 import { SubscriptionPurchase } from '../models/SubscriptionPurchase';
@@ -165,32 +166,96 @@ async function detachPurchaseLedgers(userId: Types.ObjectId, session?: ClientSes
   );
 }
 
+const erasureFields = 'role email phoneNumber blocked vpnDetectionCount +vpnInstallationKeys';
+const cleanupBusy = () => new AppError('Account cleanup is running. Retry when it finishes.', 409);
+
+// Delete only unclaimed requests. A racing worker either wins its lease and
+// blocks erasure, or finds that its request has already been removed.
+async function removeDeletionRequests(userId: Types.ObjectId, session?: ClientSession) {
+  await AccountDeletionRequest.deleteMany({
+    userId,
+    $nor: [{ status: 'processing', $expr: { $gt: ['$leaseUntil', '$$NOW'] } }],
+  }, { session });
+  if (await AccountDeletionRequest.exists({ userId }).session(session ?? null)) throw cleanupBusy();
+}
+
+async function eraseCustomerOtps(user: IUser, session?: ClientSession) {
+  const identifiers = [user.email, user.phoneNumber].filter(Boolean);
+  if (!identifiers.length) return;
+  const filter = { identifier: { $in: identifiers } };
+  if (session) {
+    await Otp.deleteMany(filter, { session });
+    return;
+  }
+  // OTPs have no user ID. Fence a stalled attempt from touching codes issued
+  // to a later account that registered with the same email or phone.
+  const ids = await Otp.distinct('_id', filter);
+  if (!await User.exists({ _id: user._id, adminErasureLeaseUntil: user.adminErasureLeaseUntil })) throw cleanupBusy();
+  await Otp.deleteMany({ _id: { $in: ids } });
+}
+
+async function eraseRelatedData(user: IUser, session?: ClientSession) {
+  const owner = { userId: user._id };
+  await UserDevice.deleteMany(owner, { session });
+  await UserNetwork.deleteMany(owner, { session });
+  await PasswordResetToken.deleteMany(owner, { session });
+  await AccountDeletionReauth.deleteMany(owner, { session });
+  await eraseCustomerOtps(user, session);
+
+  await detachPurchaseLedgers(user._id, session);
+  await preserveVpnBlocks(user, session);
+  await detachSecurityBlocks(user._id, session);
+}
+
+async function eraseStandaloneCustomer(userId: string) {
+  // Reserve the identifiers and block authenticated writes until every cleanup
+  // succeeds. A crashed process leaves a pending account that an admin can retry.
+  if (await AccountDeletionRequest.exists({ userId, status: 'processing', $expr: { $gt: ['$leaseUntil', '$$NOW'] } })) {
+    throw cleanupBusy();
+  }
+  const user = await User.findOneAndUpdate({
+    _id: userId,
+    role: 'user',
+    $expr: { $lte: [{ $ifNull: ['$adminErasureLeaseUntil', new Date(0)] }, '$$NOW'] },
+  }, [{ $set: {
+    deletionState: 'pending',
+    adminErasureLeaseUntil: { $add: ['$$NOW', DEFAULT_LEASE_MS] },
+  } }], { new: true }).select(erasureFields + ' +adminErasureLeaseUntil');
+  if (!user) {
+    const current = await User.findById(userId).select('role');
+    if (!current) return;
+    if (current.role !== 'user') throw new ForbiddenError('Only customer accounts can be deleted here.');
+    throw cleanupBusy();
+  }
+
+  const claim = { _id: user._id, role: 'user', adminErasureLeaseUntil: user.adminErasureLeaseUntil };
+  try {
+    await removeDeletionRequests(user._id);
+    await eraseRelatedData(user);
+    if (!(await User.deleteOne(claim)).deletedCount) throw cleanupBusy();
+  } catch (error) {
+    // Release our lease for an immediate retry. Keep the marker so a late
+    // child write cannot recreate data already removed by this attempt.
+    await User.updateOne(claim, { $set: { adminErasureLeaseUntil: new Date(0) } });
+    if (error instanceof AppError) throw error;
+    throw new AppError('Account deletion was interrupted. Retry Delete user to finish cleanup.', 503);
+  }
+}
+
 /** The admin confirms permanent erasure separately from the self-service review workflow. */
 export async function eraseCustomerData(userId: string): Promise<void> {
+  const topology = await mongoose.connection.db!.admin().command({ hello: 1 });
+  if (!topology.setName && topology.msg !== 'isdbgrid') {
+    await eraseStandaloneCustomer(userId);
+    return;
+  }
   await mongoose.connection.transaction(async session => {
-    const user = await User.findById(userId)
-      .select('role email phoneNumber blocked vpnDetectionCount +vpnInstallationKeys').session(session);
+    const user = await User.findById(userId).select(erasureFields).session(session);
     if (!user) return; // Retrying after a committed delete is safe.
     if (user.role !== 'user') throw new ForbiddenError('Only customer accounts can be deleted here.');
-
-    // An already claimed worker may still be preserving blocks outside this transaction.
-    if (await AccountDeletionRequest.exists({ userId, status: 'processing', leaseUntil: { $gt: new Date() } }).session(session)) {
-      throw new AppError('Account cleanup is running. Retry when it finishes.', 409);
-    }
-
+    await removeDeletionRequests(user._id, session);
+    await eraseRelatedData(user, session);
     await User.deleteOne({ _id: user._id, role: 'user' }, { session });
-    const owner = { userId: user._id };
-    await UserDevice.deleteMany(owner, { session });
-    await UserNetwork.deleteMany(owner, { session });
-    await PasswordResetToken.deleteMany(owner, { session });
-    await AccountDeletionReauth.deleteMany(owner, { session });
-    await AccountDeletionRequest.deleteMany(owner, { session });
-    const identifiers = [user.email, user.phoneNumber].filter(Boolean);
-    if (identifiers.length) await Otp.deleteMany({ identifier: { $in: identifiers } }, { session });
-
-    await detachPurchaseLedgers(user._id, session);
-    await preserveVpnBlocks(user, session);
-    await detachSecurityBlocks(user._id, session);
   });
 }
 

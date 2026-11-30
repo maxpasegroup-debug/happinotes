@@ -66,7 +66,7 @@ export async function isAccountWritable(
  * The owner write serializes with the deletion transaction: if deletion won,
  * the caller must discard the newly created record. */
 export async function confirmRelatedRecordOwner(userId: Types.ObjectId | string): Promise<boolean> {
-  const write = await User.updateOne({ _id: userId }, { $currentDate: { updatedAt: true } }, { timestamps: false });
+  const write = await User.updateOne({ _id: userId, adminErasureLeaseUntil: { $exists: false } }, { $currentDate: { updatedAt: true } }, { timestamps: false });
   return write.matchedCount === 1;
 }
 
