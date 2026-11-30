@@ -7,21 +7,7 @@ import { useMemo, useState } from "react";
 import CatalogJsonData, { type CatalogLabel, type CatalogRecord } from "./CatalogJsonData";
 import AdminModal from "@/components/admin/AdminModal";
 import { AdminButton } from "@/components/admin/ui";
-
-
-
-const actionPaths = {
-  preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
-  edit: "m15 5 4 4 M3 21l4.5-1 13-13a2.8 2.8 0 0 0-4-4l-13 13L3 21Z",
-  delete: "M3 6h18 M9 6V3h6v3 M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14 M10 10v7 M14 10v7",
-};
-
-function ActionIcon({ name }: { name: keyof typeof actionPaths }) {
-  return <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d={actionPaths[name]} />
-  </svg>;
-}
+import ActionIcon from "./ActionIcon";
 
 type JsonViewProps<Item extends CatalogRecord> = {
   label: CatalogLabel;

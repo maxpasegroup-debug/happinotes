@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import UserSecurityCharts, { RealPacketLevelVisualization, SecurityChartsLoading, type PacketTelemetrySnapshot } from '@/components/admin/UserSecurityCharts';
 import { apiRequest, BASE_URL, downloadCsv } from '@/lib/api';
 import dynamic from 'next/dynamic';
+import ActionIcon from '@/components/admin/ActionIcon';
 import UserNetworkDetails from '@/components/admin/UserNetworkDetails';
 import type { SecurityUser as UserRow } from '@/lib/user-security';
 
@@ -232,7 +233,22 @@ export default function UserSecurityPage() {
                 <TableCell><div className="flex items-center gap-2 text-sm text-default-600"><NetworkIcon type={network?.networkType} /><span className="capitalize">{network?.networkType || 'Unknown'}</span></div><p className="mt-1 max-w-[150px] truncate font-mono text-[11px] text-default-400">{network?.publicIp || 'IP not reported'}</p></TableCell>
                 <TableCell>{user.vpn?.count ? <Chip size="sm" color="danger" variant="flat">VPN · {user.vpn.count}</Chip> : <span className="text-xs text-default-400">No recorded VPN</span>}</TableCell>
                 <TableCell><span className="whitespace-nowrap text-xs text-default-400">{date(network?.lastSeen)}</span><p className="mt-1 max-w-[150px] truncate text-[11px] text-default-400">{[network?.geo?.city, network?.geo?.country].filter(Boolean).join(', ') || 'Location pending'}</p></TableCell>
-                <TableCell><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="flat" isDisabled={!currentLogin(user)} aria-label={`Log out ${user.name} from their current device`} onPress={() => open(user, 'logout')}>Log out user</Button><Button size="sm" variant="light" color="primary" aria-label={`View security details for ${user.name}`} onPress={() => { setSelection({ user, page, query: search }); setDetailsOpen(true); }}>View details</Button><Button size="sm" variant="flat" color="danger" aria-label={`Delete user ${user.name}`} onPress={() => open(user, 'delete')}>Delete user</Button><Button size="sm" variant="flat" color="primary" aria-label={`Send email to ${user.name}`} isDisabled={!user.email} onPress={() => setEmailUser(user)}>Send email</Button></div></TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button isIconOnly size="sm" variant="flat" aria-label={`Log out ${user.name} from their current device`} isDisabled={!currentLogin(user)} onPress={() => open(user, 'logout')}>
+                      <ActionIcon name="logout" />
+                    </Button>
+                    <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`View security details for ${user.name}`} onPress={() => { setSelection({ user, page, query: search }); setDetailsOpen(true); }}>
+                      <ActionIcon name="preview" />
+                    </Button>
+                    <Button isIconOnly size="sm" variant="flat" color="danger" aria-label={`Delete user ${user.name}`} onPress={() => open(user, 'delete')}>
+                      <ActionIcon name="delete" />
+                    </Button>
+                    <Button isIconOnly size="sm" variant="flat" color="primary" aria-label={`Send email to ${user.name}`} isDisabled={!user.email} onPress={() => setEmailUser(user)}>
+                      <ActionIcon name="email" />
+                    </Button>
+                  </div>
+                </TableCell>
               </TableRow>;
             })}
           </TableBody>
@@ -255,7 +271,14 @@ export default function UserSecurityPage() {
         </ModalBody>
         <ModalFooter className="flex-wrap justify-between gap-3 border-t border-divider">
           <Button size="sm" variant="flat" onPress={() => setDetailsOpen(false)}>Close details</Button>
-          {selectedUser && <div className="flex flex-wrap gap-2"><Button size="sm" variant="flat" isDisabled={!currentLogin(selectedUser)} onPress={() => open(selectedUser, 'logout')}>Log out user</Button><Button size="sm" variant="flat" color="warning" isDisabled={selectedUser.status === 'deletion_pending'} onPress={() => open(selectedUser, 'temporary')}>Temporary ban</Button><Button size="sm" variant="flat" color="danger" isDisabled={selectedUser.status === 'deletion_pending'} onPress={() => open(selectedUser, 'permanent')}>Permanent ban</Button>{selectedUser.status.includes('ban') && <Button size="sm" variant="flat" color="success" onPress={() => open(selectedUser, 'unban')}>Unban</Button>}<Button size="sm" variant="light" color="danger" onPress={() => open(selectedUser, 'delete')}>Delete user</Button><Button size="sm" variant="flat" color="primary" aria-label={`Send email to ${selectedUser.name}`} isDisabled={!selectedUser.email} onPress={() => setEmailUser(selectedUser)}>Send email</Button></div>}
+          {selectedUser && <div className="flex flex-wrap gap-2">
+            <Button isIconOnly size="sm" variant="flat" isDisabled={!currentLogin(selectedUser)} onPress={() => open(selectedUser, 'logout')} aria-label={`Log out ${selectedUser.name} from their current device`}><ActionIcon name="logout" /></Button>
+            <Button size="sm" variant="flat" color="warning" isDisabled={selectedUser.status === 'deletion_pending'} onPress={() => open(selectedUser, 'temporary')}>Temporary ban</Button>
+            <Button size="sm" variant="flat" color="danger" isDisabled={selectedUser.status === 'deletion_pending'} onPress={() => open(selectedUser, 'permanent')}>Permanent ban</Button>
+            {selectedUser.status.includes('ban') && <Button size="sm" variant="flat" color="success" onPress={() => open(selectedUser, 'unban')}>Unban</Button>}
+            <Button isIconOnly size="sm" variant="light" color="danger" onPress={() => open(selectedUser, 'delete')} aria-label={`Delete user ${selectedUser.name}`}><ActionIcon name="delete" /></Button>
+            <Button isIconOnly size="sm" variant="flat" color="primary" aria-label={`Send email to ${selectedUser.name}`} isDisabled={!selectedUser.email} onPress={() => setEmailUser(selectedUser)}><ActionIcon name="email" /></Button>
+          </div>}
         </ModalFooter>
       </ModalContent>
     </Modal>
