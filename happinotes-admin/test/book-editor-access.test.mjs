@@ -21,6 +21,7 @@ function mount(initial) {
     'next/image': { default: 'Image' }, 'next/navigation': { useRouter: () => ({ push() {} }) },
     '@heroui/react': { Card: 'Card', Switch: 'Switch', addToast() {} },
     '@/components/admin/ThumbnailDescription': { default: 'ThumbnailDescription' },
+    '@/components/admin/TitleDescriptionButton': { default: 'TitleDescriptionButton' },
     '@/components/admin/LanguagePicker': { default: 'LanguagePicker' },
     '@/components/admin/ConfirmationProvider': { useAdminConfirmation: () => async () => true },
     '@/components/admin/ui': Object.fromEntries(['AdminButton', 'AdminCheckbox', 'AdminInput', 'AdminTextarea', 'AdminProgress', 'AdminSelect'].map(name => [name, name])),

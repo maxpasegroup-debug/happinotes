@@ -1,6 +1,7 @@
 "use client";
 
 import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
+import TitleDescriptionButton from '@/components/admin/TitleDescriptionButton';
 import Image from "next/image";
 import LanguagePicker from "@/components/admin/LanguagePicker";
 
@@ -396,7 +397,10 @@ export default function BookEditor({ contentId }: { contentId?: string }) {
           <label className="text-sm font-medium text-default-600 md:col-span-2">Description
             <AdminTextarea className={inputClass} value={description} maxLength={4000} onChange={(event) => setDescription(event.target.value)} rows={4} placeholder="A short description listeners can use to choose this book." />
           </label>
-          <ThumbnailDescription file={cover} url={coverUrl} title={title} disabled={saving || !!coverError} onUse={setDescription} />
+          <div className="flex flex-wrap items-start gap-2 md:col-span-2">
+            {!editing && <TitleDescriptionButton kind="lifebook" title={title} language={language} description={description} disabled={saving} onUse={setDescription} />}
+            <ThumbnailDescription file={cover} url={coverUrl} title={title} disabled={saving || !!coverError} onUse={setDescription} />
+          </div>
         </div>
         <div className="mt-5 grid gap-5 border-t border-divider pt-5 sm:grid-cols-[1fr_auto] sm:items-center">
           <div><label htmlFor="book-cover" className="block text-sm font-medium text-default-600">Cover thumbnail</label><AdminInput id="book-cover" className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500/15 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-orange-200`} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void chooseCover(file); }} /><p className="mt-2 text-xs text-default-500">JPG, PNG, or WebP · up to 50 MB. Existing cover stays in place if you leave this empty.</p>{coverError || fieldErrors.cover ? <p className="mt-2 text-sm text-rose-700 dark:text-rose-300" role="alert">{coverError || fieldErrors.cover}</p> : null}{cover && coverError ? <AdminButton type="button" className="mt-2 text-xs text-default-500 underline" onClick={async () => { if (await confirm({ title: 'Remove selected cover?', description: 'Remove this selected cover image from the form?', confirmLabel: 'Remove cover', tone: 'danger' })) { setCover(null); setCoverError(''); } }}>Remove selected cover</AdminButton> : null}</div>

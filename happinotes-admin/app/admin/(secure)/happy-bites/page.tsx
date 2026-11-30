@@ -1,6 +1,7 @@
 "use client";
 
 import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
+import TitleDescriptionButton from '@/components/admin/TitleDescriptionButton';
 import CatalogJsonView from "@/components/admin/CatalogJsonView";
 import AdminModal from "@/components/admin/AdminModal";
 
@@ -274,7 +275,11 @@ export default function HappyBitesAdminPage() {
             <div><h2 className="text-xl font-semibold">{draft._id ? 'Edit Happy Bite' : 'Create a Happy Bite'}</h2><p className="mt-1 text-sm text-default-500">Add a little inspiration to someone’s day.</p></div>
             <label className="block text-sm font-medium">Title <span className="text-orange-700 dark:text-orange-300">*</span><AdminInput required autoFocus className={inputClass} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={160} placeholder="A small step toward a calmer day" /></label>
             <label className="block text-sm font-medium">Short description <span className="text-orange-700 dark:text-orange-300">*</span><AdminTextarea required className={`${inputClass} min-h-28 resize-y`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={2000} placeholder="What will listeners take away from this bite?" /><span className="mt-1 block text-right text-xs text-default-500">{draft.description.length}/2000</span></label>
-            <ThumbnailDescription file={thumbnailFile} url={draft.thumbnailUrl} title={draft.title} disabled={busy} onUse={description => setDraft(current => current ? { ...current, description } : current)} />
+            <div className="flex flex-wrap items-start gap-2">
+              {!draft._id && <TitleDescriptionButton kind="bite" title={draft.title} language={draft.language} description={draft.description} disabled={busy}
+                onUse={description => setDraft(current => current ? { ...current, description } : current)} />}
+              <ThumbnailDescription file={thumbnailFile} url={draft.thumbnailUrl} title={draft.title} disabled={busy} onUse={description => setDraft(current => current ? { ...current, description } : current)} />
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><LanguagePicker value={draft.language} onChange={(language) => setDraft((current) => current ? { ...current, language } : current)} disabled={busy} /></div>
               <label className="block text-sm font-medium">Category <span className="text-orange-700 dark:text-orange-300">*</span><AdminInput required className={inputClass} list="bite-categories" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} maxLength={80} /><datalist id="bite-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist><span className="mt-2 block text-xs text-default-500">Choose a category or enter a new one.</span></label>
