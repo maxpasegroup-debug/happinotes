@@ -392,3 +392,35 @@ test('named panel questions in other modes receive relevant evidence and a link 
   assert.equal(evidence.accounts.data.totalCustomerAccounts, 0);
   assert.deepEqual(turn.navigation, { label: 'User Security', href: '/admin/user-security', automatic: false });
 });
+
+test('title descriptions use the correct format, title and language and require an admin', {
+  skip: !process.env.HAPPINOTES_TEST_MONGOD && 'Requires a disposable local mongod',
+}, async t => {
+  fakeKey(t);
+  await connectTestDatabase(t);
+  const call = await assistantClient(t);
+  const [admin, customer] = await Promise.all(['admin', 'user'].map(role =>
+    User.create({ role, name: role, email: role + '@example.invalid', password: 'fixture-only' })));
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const { messages } = JSON.parse(options.body);
+    requests.push(messages);
+    return generated('A quiet moment to notice the world around you.');
+  });
+  const endpoint = '/title-description';
+  const body = { kind: 'bite', title: '  A Quiet Moment  ', language: 'English' };
+  assert.equal((await call(endpoint, customer, body)).status, 403);
+  for (const invalid of [{ ...body, title: '  ' }, { ...body, title: 'a'.repeat(161) }, { ...body, kind: 'other' }]) {
+    assert.equal((await call(endpoint, admin, invalid)).status, 400);
+  }
+  for (const [kind, format] of [['bite', 'Happy Bite'], ['lifebook', 'Life Book']]) {
+    const response = await call(endpoint, admin, { ...body, kind });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { description: 'A quiet moment to notice the world around you.' });
+    const [system, user] = requests.at(-1);
+    assert.ok(system.content.includes(format));
+    assert.deepEqual(JSON.parse(user.content), { title: 'A Quiet Moment', language: 'English' });
+  }
+  assert.equal(requests.length, 2);
+  assert.equal(await AdminAssistantTurn.countDocuments(), 0);
+});

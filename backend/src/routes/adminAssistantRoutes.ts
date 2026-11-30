@@ -11,7 +11,7 @@ import { networkReportReply } from '../services/assistantNetworkReport';
 import { customerIpAnalytics } from '../services/customerIpAnalytics';
 import { catalogSubject, panelReport, starterReportId } from '../services/adminAssistantReports';
 import { adminPages, navigationReply } from '../services/adminNavigation';
-import { answerPanel, describeThumbnail, modes, panelEvidence } from '../services/adminAssistant';
+import { answerPanel, describeThumbnail, describeTitle, modes, panelEvidence } from '../services/adminAssistant';
 import { emitCatalogChanged, emitHappyBitesChanged } from '../services/realtime';
 import { validateImageUpload } from '../utils/mediaValidation';
 import { AppError, BadRequestError, NotFoundError } from '../utils/errors';
@@ -228,6 +228,18 @@ router.post('/history/:id/apply', async (req, res, next) => {
     const saved = await AdminAssistantTurn.findOneAndUpdate({ ...identity, updatedAt: turn.updatedAt }, { $set: { 'proposal.appliedAt': new Date() } }, { new: true }).select(visible).lean();
     if (!saved) throw new AppError('The catalog edit was applied. Refresh chat history to see the current conversation.', 409);
     res.json({ turn: saved });
+  } catch (error) { next(error); }
+});
+
+router.post('/title-description', generationLimit, async (req, res, next) => {
+  try {
+    const { kind, title, language = '' } = req.body ?? {};
+    if (kind !== 'bite' && kind !== 'lifebook') throw new BadRequestError('Choose a Happy Bite or Life Book.');
+    const maxTitle = kind === 'bite' ? 160 : 180;
+    if (typeof title !== 'string' || !title.trim() || title.trim().length > maxTitle) throw new BadRequestError(`Enter a title of up to ${maxTitle} characters.`);
+    if (typeof language !== 'string' || language.length > 160) throw new BadRequestError('Enter a language of up to 160 characters.');
+    const description = await describeTitle(kind, title.trim(), language.trim());
+    res.json({ description: description.slice(0, kind === 'bite' ? 2000 : 4000) });
   } catch (error) { next(error); }
 });
 
