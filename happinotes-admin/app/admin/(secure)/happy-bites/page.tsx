@@ -1,5 +1,6 @@
 "use client";
 
+import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
 import CatalogJsonView from "@/components/admin/CatalogJsonView";
 import AdminModal from "@/components/admin/AdminModal";
 
@@ -69,6 +70,7 @@ export default function HappyBitesAdminPage() {
   const [showJson, setShowJson] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [operation, setOperation] = useState("");
+  const [thumbnailFile, setThumbnailFile] = useState<File>();
   const [uploads, setUploads] = useState<Partial<Record<UploadKind, BiteUploadState>>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -141,7 +143,7 @@ export default function HappyBitesAdminPage() {
     if (locked.current) return;
     if (!await confirm({ title: item ? 'Edit Happy Bite?' : 'Create Happy Bite?', description: item ? `Open “${item.title}” for editing? You will confirm again before saving changes.` : 'Open a new Happy Bite draft? Nothing is published until you save and publish it.', confirmLabel: item ? 'Edit Happy Bite' : 'Create draft' })) return;
     setError(''); setNotice(''); setPreview(null);
-    setUploads({});
+    setUploads({}); setThumbnailFile(undefined);
     setDraft(item ? { ...item, language: item.language ?? '', accessType: item.accessType ?? 'free' } : { ...EMPTY_BITE });
   };
 
@@ -191,6 +193,7 @@ export default function HappyBitesAdminPage() {
   };
 
   const selected = (kind: UploadKind, file?: File) => {
+    if (kind === "thumbnail") setThumbnailFile(file);
     setUploads(current => ({ ...current, [kind]: file ? { name: file.name, percent: 0, phase: 'selected' } : undefined }));
     setError('');
   };
@@ -271,6 +274,7 @@ export default function HappyBitesAdminPage() {
             <div><h2 className="text-xl font-semibold">{draft._id ? 'Edit Happy Bite' : 'Create a Happy Bite'}</h2><p className="mt-1 text-sm text-default-500">Add a little inspiration to someone’s day.</p></div>
             <label className="block text-sm font-medium">Title <span className="text-orange-700 dark:text-orange-300">*</span><AdminInput required autoFocus className={inputClass} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={160} placeholder="A small step toward a calmer day" /></label>
             <label className="block text-sm font-medium">Short description <span className="text-orange-700 dark:text-orange-300">*</span><AdminTextarea required className={`${inputClass} min-h-28 resize-y`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={2000} placeholder="What will listeners take away from this bite?" /><span className="mt-1 block text-right text-xs text-default-500">{draft.description.length}/2000</span></label>
+            <ThumbnailDescription file={thumbnailFile} url={draft.thumbnailUrl} title={draft.title} disabled={busy} onUse={description => setDraft(current => current ? { ...current, description } : current)} />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><LanguagePicker value={draft.language} onChange={(language) => setDraft((current) => current ? { ...current, language } : current)} disabled={busy} /></div>
               <label className="block text-sm font-medium">Category <span className="text-orange-700 dark:text-orange-300">*</span><AdminInput required className={inputClass} list="bite-categories" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} maxLength={80} /><datalist id="bite-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist><span className="mt-2 block text-xs text-default-500">Choose a category or enter a new one.</span></label>

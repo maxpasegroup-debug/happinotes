@@ -1,5 +1,6 @@
 "use client";
 
+import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
 import Image from "next/image";
 import CatalogJsonView from "@/components/admin/CatalogJsonView";
 import LanguagePicker from "@/components/admin/LanguagePicker";
@@ -1064,6 +1065,7 @@ export default function ContentManagement({ activeModule }: { activeModule: Modu
                       className="rounded-lg border border-divider bg-content1 px-3 py-2 text-foreground outline-none"
                     />
                   </label>
+                  <ThumbnailDescription file={form.thumbnail} url={editing?.thumbnailUrl || editing?.coverImageUrl} title={form.title} disabled={submitting} onUse={description => setForm(prev => ({ ...prev, description }))} />
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <LanguagePicker value={form.language} onChange={(language) => setForm((prev) => ({ ...prev, language }))} />
                     <AdminCheckbox

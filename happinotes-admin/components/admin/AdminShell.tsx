@@ -25,6 +25,7 @@ const MobileDrawerPanel = forwardRef<HTMLElement, HTMLMotionProps<'section'>>(fu
 
 const menu = [
   { label: 'Dashboard', href: '/admin/dashboard', icon: 'dashboard', group: 'Workspace' },
+  { label: 'AI Assistant', href: '/admin/assistant', icon: 'assistant', group: 'Workspace' },
   { label: 'Life Books', href: '/admin/story-books', icon: 'book', group: 'Content management' },
   { label: 'Happy Bites', href: '/admin/happy-bites', icon: 'audio', group: 'Content management' },
   { label: 'Featured', href: '/admin/featured', icon: 'star', group: 'Content management' },
@@ -34,6 +35,7 @@ const menu = [
   { label: 'Deletion requests', href: '/admin/deletion-requests', icon: 'trash', group: 'Management' },
 ];
 const paths: Record<string, string> = {
+  assistant: 'm10 3 2.1 6.2L18 11.5l-5.9 2.2L10 20l-2.2-6.3L2 11.5l5.8-2.3Z M19 2l.9 2.6L22.5 5.5l-2.6.9L19 9l-.9-2.6-2.6-.9 2.6-.9Z',
   sleep: 'M20.5 13.3A8.5 8.5 0 0 1 10.7 3.5 8.5 8.5 0 1 0 20.5 13.3Z',
   trash: 'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',
   status: 'M3 12h4l3-8 4 16 3-8h4 M3 3h18 M3 21h18',
