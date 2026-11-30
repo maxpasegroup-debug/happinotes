@@ -868,6 +868,80 @@ test("shared STK-L21 searches Serper and displays a labeled reference from its i
     else process.env.SERPER_API_KEY = previous;
   }
 });
+
+test("a shared brand-prefixed model uses the image API through the authenticated device lookup", async () => {
+  const { handleSecurityLookup } = await freshLookup();
+  const previous = process.env.SERPER_API_KEY;
+  process.env.SERPER_API_KEY = "fixture-key";
+  const deviceId = "64b000000000000000000003";
+  const imageUrl = "https://encrypted-tbn0.gstatic.com/images?q=api-returned-photo";
+  let query, saved;
+  try {
+    mock.method(globalThis, "fetch", async (input, options) => {
+      const url = new URL(input);
+      if (url.hostname === "backend.example") {
+        if (url.pathname.endsWith("/device-reference")) {
+          assert.equal(url.searchParams.get("deviceId"), deviceId);
+          if (options.method === "PUT") saved = JSON.parse(options.body).photo;
+          return Response.json({ photo: null });
+        }
+        return Response.json({ users: [{ id, devices: [{ _id: deviceId, deviceModel: "TECNO KN3", os: "TECNO/KN3-IN/TECNO-KN3:15/AP3A" }] }] });
+      }
+      assert.equal(options.headers?.Authorization, undefined);
+      if (url.hostname === "storage.googleapis.com") {
+        return new Response(emptyAndroidCatalog + "Tecno,First product,aaa,TECNO KN3\nTecno,Second product,bbb,TECNO KN3\n");
+      }
+      assert.equal(url.href, "https://google.serper.dev/images");
+      query = JSON.parse(options.body).q;
+      return Response.json({ images: [
+        ...["Another brand KN3", "Tecno KN30", "Tecno KN3 replacement LCD"].map(title => ({
+          title, thumbnailUrl: "https://encrypted-tbn0.gstatic.com/wrong", link: "https://shop.com/wrong",
+        })),
+        { title: "Tecno First product (KN3)", thumbnailUrl: imageUrl, link: "https://shop.com/device" },
+      ] });
+    });
+    const response = await handleSecurityLookup(request(`&deviceId=${deviceId}`), "https://backend.example");
+    assert.equal(response.status, 200);
+    const { device } = await response.json();
+    assert.equal(query, '"TECNO" "KN3" device product photo');
+    assert.equal(device.model, "TECNO KN3");
+    assert.equal(device.sharedModelCode, true);
+    assert.equal(device.resolvedModel, undefined);
+    assert.equal(device.imageUrl, imageUrl);
+    assert.equal(saved?.imageUrl, imageUrl);
+
+    delete process.env.SERPER_API_KEY;
+    query = undefined;
+    saved = undefined;
+    const unconfigured = await handleSecurityLookup(request(`&deviceId=${deviceId}`), "https://backend.example");
+    const missing = (await unconfigured.json()).device;
+    assert.equal(missing.reason, "image_search_unconfigured");
+    assert.match(devicePhotoMessage(missing), /Configure Serper/);
+    assert.equal(missing.imageUrl, undefined);
+    assert.equal(query, undefined);
+    assert.equal(saved, undefined);
+  } finally {
+    if (previous === undefined) delete process.env.SERPER_API_KEY;
+    else process.env.SERPER_API_KEY = previous;
+  }
+});
+
+test("brand-qualified codes resolve against catalog brands and keep unrecognized personal labels private", async () => {
+  const { lookupDevice, parseAndroidModels } = await freshLookup();
+  const csv = emptyAndroidCatalog + "Vendor,First product,aaa,X123\nOther,Second product,bbb,X123\n";
+  const models = parseAndroidModels(csv);
+  assert.equal(models.get("vendor x123").name, "Vendor First product");
+  assert.equal(models.get("x123"), null);
+  const calls = [];
+  mock.method(globalThis, "fetch", async input => {
+    calls.push(String(input));
+    return new Response(csv);
+  });
+  const result = await lookupDevice("Someone X123");
+  assert.equal(result.reason, "no_catalog_match");
+  assert.equal(result.imageUrl, undefined);
+  assert.deepEqual(calls, ["https://storage.googleapis.com/play_public/supported_devices.csv"]);
+});
 test("hardware reference matching uses complete codes and excludes unrelated or accessory titles", async () => {
   const { matchesDeviceImageTitle } = await freshLookup();
   assert.equal(

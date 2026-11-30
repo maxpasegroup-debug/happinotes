@@ -142,13 +142,15 @@ async function reportGeo(value: unknown, saved?: SecurityGeo): Promise<SecurityG
 const normal = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const plain = (value: unknown) => clean(typeof value === 'string' ? value.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"') : '', 300);
 const hardwareCode = (value: string) => value.length <= 32 && /[a-z]/i.test(value) && /\d/.test(value) && (/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/DS)?$/i.test(value) || /^(?:iPhone|iPad|iPod)\d+,\d+$/i.test(value));
+const productName = /^(?:apple )?(?:iphone|ipad|ipod)\b|^(?:samsung|galaxy|google pixel|pixel|oneplus|xiaomi|redmi|poco|oppo|vivo|realme|nokia|motorola|moto|sony xperia|xperia|huawei|honor|asus|zenfone|nothing phone)\b/i;
+function brandAndCode(model: string) {
+  const match = /^([a-z][a-z0-9-]*) +([a-z0-9/-]+)$/i.exec(model);
+  return match && hardwareCode(match[2]) ? { brand: match[1], code: match[2] } : undefined;
+}
 export function searchableModel(value: unknown) {
   const model = clean(value);
   if (!model || model.length > 80 || !/^[a-z0-9 ,().+\/-]+$/i.test(model)) return null;
-  const productName = /^(?:apple )?(?:iphone|ipad|ipod)\b|^(?:samsung|galaxy|google pixel|pixel|oneplus|xiaomi|redmi|poco|oppo|vivo|realme|nokia|motorola|moto|sony xperia|xperia|huawei|honor|asus|zenfone|nothing phone)\b/i.test(model);
-  // Android Build.MODEL is manufacturer-defined; do not reject a valid hardware
-  // code simply because its vendor prefix is absent from a short brand list.
-  return hardwareCode(model) || productName && /\d/.test(model) ? model : null;
+  return hardwareCode(model) || brandAndCode(model) || productName.test(model) && /\d/.test(model) ? model : null;
 }
 function safeUrl(value: unknown, hosts: string[]) {
   if (typeof value !== 'string') return undefined;
@@ -172,9 +174,13 @@ export function parseAndroidModels(csv: string): Map<string, AndroidModel | null
       const brand = clean(row[columns.indexOf('retailbranding')], 80);
       if (code && marketing && brand) {
         const name = marketing.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? marketing : `${brand} ${marketing}`;
-        const previous = models.get(code);
-        if (previous === undefined) models.set(code, { name, brand });
-        else if (previous && previous.name.toLowerCase() !== name.toLowerCase()) models.set(code, null);
+        // Android reports may include the retail brand even when the CSV stores just the code.
+        const keys = hardwareCode(code) ? [code, `${brand.toLowerCase()} ${code}`] : [code];
+        for (const key of keys) {
+          const previous = models.get(key);
+          if (previous === undefined) models.set(key, { name, brand });
+          else if (previous && previous.name.toLowerCase() !== name.toLowerCase()) models.set(key, null);
+        }
       }
     }
     row = [];
@@ -195,9 +201,10 @@ export function parseAndroidModels(csv: string): Map<string, AndroidModel | null
   return models;
 }
 async function resolveAndroidModel(model: string): Promise<AndroidModel | null | undefined> {
-  if (!hardwareCode(model) || /^(iphone|ipad|ipod)\d+,\d+$/i.test(model)) return undefined;
+  if ((!hardwareCode(model) && !brandAndCode(model)) || /^(iphone|ipad|ipod)\d+,\d+$/i.test(model)) return undefined;
+  const key = model.toLowerCase().replace(/ +/g, ' ');
   const now = Date.now();
-  if (androidModels && now - androidModels.checkedAt < 86400000) return androidModels.data.get(model.toLowerCase());
+  if (androidModels && now - androidModels.checkedAt < 86400000) return androidModels.data.get(key);
   if (androidModelsRetryAt > now) return undefined;
   if (!androidModelsPending) {
     androidModelsPending = (async () => {
@@ -222,7 +229,7 @@ async function resolveAndroidModel(model: string): Promise<AndroidModel | null |
       return data;
     })().catch(() => { androidModelsRetryAt = Date.now() + 300000; return new Map<string, AndroidModel | null>(); }).finally(() => { androidModelsPending = undefined; });
   }
-  return (await androidModelsPending).get(model.toLowerCase());
+  return (await androidModelsPending).get(key);
 }
 type CatalogEntity = {
   id?: string;
@@ -282,11 +289,13 @@ async function serperPhoto(model: string, mapped?: AndroidModel | null): Promise
   const key = createHash('sha256').update(apiKey).digest('hex');
   if (serperCooldown?.key === key && serperCooldown.until > Date.now()) return undefined;
   const name = mapped?.name || model;
+  const qualified = mapped !== undefined ? brandAndCode(model) : undefined;
+  const terms = qualified && !mapped ? `"${qualified.brand}" "${qualified.code}"` : `"${name}"`;
   try {
     const response = await fetch('https://google.serper.dev/images', {
       method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
       headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ q: `"${name}" device product photo`, num: 10, autocorrect: false }),
+      body: JSON.stringify({ q: `${terms} device product photo`, num: 10, autocorrect: false }),
     });
     if (!response.ok) {
       serperCooldown = { key, until: retryTime(response, response.status === 429 ? 900000 : 60000) };
@@ -299,7 +308,8 @@ async function serperPhoto(model: string, mapped?: AndroidModel | null): Promise
     const images = data.images.slice(0, 10).filter((item: unknown) => item && typeof item === 'object');
     images.sort((a: { link?: unknown }, b: { link?: unknown }) => Number(Boolean(sourcePhotoUrl(b.link, photoSources))) - Number(Boolean(sourcePhotoUrl(a.link, photoSources))));
     for (const item of images) {
-      if (!matchesDeviceImageTitle(item.title, name) && !(hardwareCode(model) && matchesDeviceImageTitle(item.title, model))) continue;
+      const qualifiedMatch = qualified && ` ${normal(plain(item.title))} `.includes(` ${normal(qualified.brand)} `) && matchesDeviceImageTitle(item.title, qualified.code);
+      if (!matchesDeviceImageTitle(item.title, name) && !(hardwareCode(model) && matchesDeviceImageTitle(item.title, model)) && !qualifiedMatch) continue;
       const sourceUrl = publicSourceUrl(item.link);
       const imageUrl = sourcePhotoUrl(item.imageUrl, [...photoSources, 'cdn-apple.com', 'samsungmobilepress.com', 'samsungmobile.com', 'samsungimg.com', 'moto.com', 'mi-img.com', 'gstatic.com', 'googleusercontent.com']) || sourcePhotoUrl(item.thumbnailUrl, ['gstatic.com']);
       if (!sourceUrl || !imageUrl) continue;
@@ -322,9 +332,16 @@ async function catalog<T>(host: 'www.wikidata.org' | 'commons.wikimedia.org', pa
 }
 async function findPhoto(model: string): Promise<DevicePhoto> {
   const mapped = await resolveAndroidModel(model);
+  // Verify an unfamiliar multi-word report locally against the public catalog
+  // before sending it to an image provider. A null entry is a known, shared code.
+  if (mapped === undefined && brandAndCode(model) && !productName.test(model)) {
+    return androidModelsRetryAt > Date.now()
+      ? { status: 'unavailable', model, reason: 'catalog_unavailable' }
+      : { status: 'not_found', model, reason: 'no_catalog_match' };
+  }
   const searchedPhoto = await serperPhoto(model, mapped);
   if (searchedPhoto) return searchedPhoto;
-  if (mapped === null) return { status: 'not_found', model, reason: 'ambiguous_match', modelMappingUrl: deviceCatalogSource };
+  if (mapped === null) return { status: 'not_found', model, reason: 'ambiguous_match', sharedModelCode: true, modelMappingUrl: deviceCatalogSource };
   const identity = { model, ...(mapped ? { resolvedModel: mapped.name, modelMappingUrl: deviceCatalogSource } : {}) };
   const query = modelKey(mapped?.name || model);
   const search = await catalog<{ search?: { id: string }[] }>('www.wikidata.org', { action: 'wbsearchentities', search: mapped?.name || model, language: 'en', type: 'item', limit: '5' });
@@ -361,13 +378,16 @@ export type DeviceReferenceStore = {
   read: () => Promise<{ photo: DevicePhoto; checkedAt: string; expiresAt: string } | null>;
   write: (photo: DevicePhoto) => Promise<boolean>;
 };
+function imageSearchUnconfigured(photo: DevicePhoto) {
+  return photo.sharedModelCode && photo.reason === 'ambiguous_match' && !process.env.SERPER_API_KEY?.trim();
+}
 export async function lookupDevice(value: unknown, retry = false, store?: DeviceReferenceStore): Promise<DevicePhoto> {
   const model = searchableModel(value);
   if (!model) return { status: 'not_found', model: clean(value), reason: clean(value) ? 'model_unsupported' : 'model_missing' };
   const providerKey = createHash('sha256').update(process.env.SERPER_API_KEY?.trim() || '').digest('hex');
-  const key = `reference-v9:${store ? 'persistent' : 'memory'}:${providerKey}:${normal(model.replace(/\+/g, ' plus '))}`, hit = photoCache.get(key);
+  const key = `reference-v10:${store ? 'persistent' : 'memory'}:${providerKey}:${model.toLowerCase()}`, hit = photoCache.get(key);
   if (hit && hit.expires > Date.now() && !(retry && Date.now() - (hit.checkedAt || 0) >= 60000)) {
-    if (store && hit.value.cacheStorage !== 'mongodb') {
+    if (store && hit.value.cacheStorage !== 'mongodb' && !imageSearchUnconfigured(hit.value)) {
       try { if (await store.write(hit.value)) hit.value.cacheStorage = 'mongodb'; } catch { /* Retry database persistence on a later authorized view. */ }
     }
     return { ...hit.value, model };
@@ -388,7 +408,7 @@ export async function lookupDevice(value: unknown, retry = false, store?: Device
       } catch { /* Provider lookup remains usable during backend rollout/outages. */ }
     }
     const result = await findPhoto(model).catch((): DevicePhoto => ({ status: 'unavailable', model, reason: 'catalog_unavailable' }));
-    if (store) {
+    if (store && !imageSearchUnconfigured(result)) {
       result.fetchedAt = new Date().toISOString();
       try { result.cacheStorage = await store.write(result) ? 'mongodb' : 'memory'; }
       catch { result.cacheStorage = 'memory'; }
@@ -491,5 +511,8 @@ export async function handleSecurityLookup(request: Request, apiBase: string): P
     },
   };
   const [geo, device] = await Promise.all([reportGeo(network?.publicIp, network?.geo), lookupDevice(network?.deviceModel, params.get('retryImage') === '1', store).catch((): DevicePhoto => ({ status: 'unavailable', model: clean(network?.deviceModel), reason: 'catalog_unavailable' }))]);
-  return json({ userId: id, ...(actualDeviceId ? { deviceId: actualDeviceId } : {}), publicIp: network?.publicIp || '', geo, device });
+  // Configuration belongs to this admin server, not to the shared model cache.
+  const photo = imageSearchUnconfigured(device)
+    ? { ...device, reason: 'image_search_unconfigured' } : device;
+  return json({ userId: id, ...(actualDeviceId ? { deviceId: actualDeviceId } : {}), publicIp: network?.publicIp || '', geo, device: photo });
 }

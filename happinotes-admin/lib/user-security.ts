@@ -23,7 +23,7 @@ export type SecurityUser = {
 };
 export type DevicePhoto = {
   status: 'found' | 'not_found' | 'unavailable'; model: string; matchedModel?: string; resolvedModel?: string; modelMappingUrl?: string;
-  reason?: 'model_missing' | 'model_unsupported' | 'no_catalog_match' | 'ambiguous_match' | 'no_catalog_photo' | 'image_metadata_unavailable' | 'catalog_unavailable' | 'busy';
+  reason?: 'model_missing' | 'model_unsupported' | 'no_catalog_match' | 'ambiguous_match' | 'image_search_unconfigured' | 'no_catalog_photo' | 'image_metadata_unavailable' | 'catalog_unavailable' | 'busy';
   imageUrl?: string; sourceUrl?: string; modelSourceUrl?: string; author?: string; license?: string; licenseUrl?: string;
   thumbnailUrl?: string; provider?: 'serper'; sourceLabel?: string;
   searchTitle?: string; sharedModelCode?: boolean;
@@ -58,6 +58,7 @@ export function devicePhotoMessage(photo?: DevicePhoto): string {
     case 'model_unsupported': return 'The reported model format could not be searched.';
     case 'no_catalog_match': return 'No exact catalog match for this model code yet.';
     case 'ambiguous_match': return 'This model code is shared by multiple devices. The full product name is needed to select the correct photo.';
+    case 'image_search_unconfigured': return 'Several phones share this model code. Configure Serper image search on the admin server to look up a reference photo.';
     case 'no_catalog_photo': return 'The exact model was found, but its catalog record has no photo.';
     case 'image_metadata_unavailable': return 'The model was found, but its photo could not be retrieved with source details.';
     case 'busy': return 'Other device lookups are running. Retry shortly.';
