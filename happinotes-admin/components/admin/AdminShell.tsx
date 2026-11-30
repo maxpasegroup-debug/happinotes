@@ -10,6 +10,7 @@ import { Avatar, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup, Divider, Draw
 import { AdminInstallButton } from './AdminPwaProvider';
 import { AdminThemeSwitch } from './AdminProvider';
 import AdminSleepScreen from './AdminSleepScreen';
+import QuickChat from './QuickChat';
 
 // Animate the actual panel, whose width is smaller than the overlay on mobile.
 // Using motion.section also loads the animation features before the first open.
@@ -80,6 +81,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const confirm = useAdminConfirmation();
   const confirming = useAdminConfirmationOpen();
   const pathname = usePathname();
+  const assistantPage = pathname === '/admin/assistant';
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sleeping, setSleeping] = useState(false);
@@ -108,7 +110,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       return <Button key={item.href} as={Link} href={item.href} onPress={() => setMenuOpen(false)} aria-current={active ? 'page' : undefined} fullWidth startContent={<Icon name={item.icon} />} variant={active ? 'flat' : 'light'} color={active ? 'primary' : 'default'} className={`admin-menu-icon h-11 justify-start gap-3 rounded-xl px-3 text-sm font-medium ${active ? 'bg-primary/15 text-primary ring-1 ring-primary/20 shadow-sm shadow-primary/5' : 'text-default-500 hover:text-foreground'}`}>{item.label}</Button>;
     })}</div></div>)}
   </nav>;
-  return <div className="min-h-screen lg:flex">
+  return <div className={assistantPage ? "flex h-full min-h-0 overflow-clip" : "min-h-screen lg:flex"}>
     <motion.aside
       id="admin-desktop-sidebar"
       initial={false}
@@ -116,7 +118,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       transition={sidebarTransition}
       inert={!sidebarOpen}
       aria-hidden={!sidebarOpen}
-      className="sticky top-0 hidden h-screen shrink-0 overflow-hidden lg:block"
+      className={`sticky top-0 hidden shrink-0 overflow-hidden lg:block ${assistantPage ? 'h-full' : 'h-screen'}`}
     >
       <motion.div
         initial={false}
@@ -131,7 +133,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       <Button onPress={logout} startContent={<Icon name="logout" />} variant="light" color="danger" className="justify-start">Log out</Button>
       </motion.div>
     </motion.aside>
-    <div className="min-w-0 flex-1">
+    <div className={`min-w-0 flex-1 ${assistantPage ? 'flex min-h-0 flex-col' : ''}`}>
       <header className="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-4 border-b border-divider bg-background/90 px-5 backdrop-blur-xl sm:px-8">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Button isIconOnly variant="light" className="admin-menu-icon lg:hidden" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={menuOpen && !confirming} onPress={() => setMenuOpen(true)}><Icon name="menu" /></Button>
@@ -144,8 +146,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           <AdminInstallButton />
         </ButtonGroup>
       </header>
-      <main className={`min-w-0 ${pathname === '/admin/users' ? 'w-full py-5 sm:py-8 lg:py-10' : `p-5 sm:p-8 lg:p-10 ${(pathname.startsWith('/admin/happy-bites') || pathname.startsWith('/admin/content/') || pathname === '/admin/story-books' || pathname === '/admin/system-status' || pathname === '/admin/google-play') ? 'w-full' : 'mx-auto max-w-[1600px]'}`}`} >{children}</main>
+      <main className={`min-w-0 ${assistantPage ? 'min-h-0 w-full flex-1' : pathname === '/admin/users' ? 'w-full py-5 sm:py-8 lg:py-10' : `p-5 sm:p-8 lg:p-10 ${(pathname.startsWith('/admin/happy-bites') || pathname.startsWith('/admin/content/') || pathname === '/admin/story-books' || pathname === '/admin/system-status' || pathname === '/admin/google-play') ? 'w-full' : 'mx-auto max-w-[1600px]'}`}`} >{children}</main>
     </div>
+    {!assistantPage && <QuickChat />}
     <AdminSleepScreen isOpen={sleeping} onWake={() => setSleeping(false)} />
     <Drawer
       disableAnimation={Boolean(reducedMotion) || confirming}

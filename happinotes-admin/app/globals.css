@@ -171,6 +171,51 @@ html:has(.admin-ui) {
 .admin-ui audio { width: 100%; height: 40px; border-radius: 12px; }
 .admin-modal-wrapper { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; width: 100%; height: 100dvh; padding: 1rem; overflow-y: auto; }
 .admin-modal-backdrop { position: fixed; inset: 0; z-index: 49; background: #0009; }
+/* Ratios keep the bot and chat within reach when the viewport changes size. */
+[data-chat-float] {
+  --edge-left: max(.5rem, env(safe-area-inset-left));
+  --edge-right: max(.5rem, env(safe-area-inset-right));
+  --edge-top: max(.5rem, env(safe-area-inset-top));
+  --edge-bottom: max(.5rem, env(safe-area-inset-bottom));
+  position: fixed;
+  margin: 0;
+  width: var(--chat-width);
+  height: var(--chat-height);
+  left: clamp(var(--edge-left), calc((100% - var(--chat-width)) * var(--chat-x, 1)), calc(100% - var(--chat-width) - var(--edge-right)));
+  top: clamp(var(--edge-top), calc((100% - var(--chat-height)) * var(--chat-y, 1)), calc(100% - var(--chat-height) - var(--edge-bottom)));
+}
+.admin-chat-launcher { --chat-width: 5.5rem; --chat-height: var(--chat-width); }
+@media (min-width: 640px) { .admin-chat-launcher { --chat-width: 7rem; } }
+.admin-chat-popup {
+  --chat-width: min(25rem, calc(100% - var(--edge-left) - var(--edge-right)));
+  --chat-height: min(33rem, 80dvh, calc(100dvh - var(--edge-top) - var(--edge-bottom)));
+  --glass-base: rgb(24 27 38 / 74%);
+  --glass-layer: rgb(57 62 77 / 50%);
+  max-width: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 0% 0%, rgb(242 157 134 / 14%), transparent 56%),
+    linear-gradient(145deg, rgb(185 211 255 / 9%), transparent 52%), var(--glass-base);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  box-shadow: 0 14px 48px rgb(7 10 20 / 28%);
+}
+body.light .admin-chat-popup {
+  --glass-base: rgb(244 247 251 / 75%);
+  --glass-layer: rgb(255 255 255 / 52%);
+}
+.admin-chat-backdrop { background: rgb(10 13 21 / 18%); }
+.admin-chat-popup section.bg-content1 { background: transparent; }
+.admin-chat-popup .border-divider { border-width: 0; }
+.admin-chat-popup :is([data-slot="trigger"], [data-slot="base"].bg-content1, .bg-content2, form > div > .rounded-2xl) {
+  background: var(--glass-layer);
+}
+.admin-chat-popup form > div > .rounded-2xl:focus-within { box-shadow: 0 0 0 2px hsl(var(--heroui-primary) / 60%); }
+.admin-chat-popup[data-dragging], .admin-chat-popup[data-dragging] * { cursor: grabbing; user-select: none; }
+@media (forced-colors: active) {
+  .admin-chat-popup { background: Canvas; outline: 1px solid CanvasText; }
+}
 .admin-confirm-wrapper { z-index: 100; }
 .admin-confirm-backdrop { z-index: 99; }
 .admin-modal-panel { margin: 0; max-height: calc(100dvh - 2rem); animation: admin-dialog-enter 160ms ease-out; }

@@ -1,16 +1,21 @@
 'use client';
+import { usePanelTab } from '@/lib/use-panel-tab';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import DashboardCharts from '@/components/admin/DashboardCharts';
 import { apiRequest } from '@/lib/api';
 import type { AnalyticsSnapshot, AnalyticsBook, AnalyticsBite, AnalyticsUser, AnalyticsStats } from '@/lib/admin-dashboard-charts';
 
 export default function AdminDashboardPage() {
+  return <Suspense fallback={<p role="status">Loading panel…</p>}><Panel /></Suspense>;
+}
+
+function Panel() {
   const [data, setData] = useState<AnalyticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [months, setMonths] = useState<6 | 12>(6);
-  const [view, setView] = useState<'charts' | 'csv'>('charts');
+  const [view, setView] = usePanelTab(['charts', 'csv'] as const, 'charts');
   const generation = useRef(0), pending = useRef(false);
   const load = useCallback(async () => {
     if (pending.current) return;

@@ -497,6 +497,11 @@ export async function handleSecurityLookup(request: Request, apiBase: string): P
   const network = deviceId ? user.devices?.find(item => String(item._id) === deviceId) : user.legacyNetwork || user.network;
   if (deviceId && !network) return json({ message: 'This device does not belong to the selected account. Refresh the list.' }, 404);
   const actualDeviceId = deviceId || user.devices?.find(item => item._id === network?._id)?._id;
+  if (params.get('fields') === 'geo') {
+    const result = await reportGeo(network?.publicIp, network?.geo);
+    const geo = result.status !== 'approximate' && network?.geo?.status === 'approximate' ? network.geo : result;
+    return json({ userId: id, deviceId: actualDeviceId, publicIp: network?.publicIp || '', geo });
+  }
   const cacheUrl = `${base}/admin/user-security/${id}/device-reference${actualDeviceId ? `?deviceId=${encodeURIComponent(actualDeviceId)}` : ''}`;
   const store: DeviceReferenceStore = {
     read: async () => {

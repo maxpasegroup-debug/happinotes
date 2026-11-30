@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { usePanelTab } from '@/lib/use-panel-tab';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, CardBody, CardHeader, Chip, Divider, Input, Progress, Select, SelectItem, Skeleton, Switch, Tab, Tabs, Tooltip } from '@heroui/react';
 import { motion, useReducedMotion } from 'framer-motion';
 import DeploymentStages from '@/components/admin/DeploymentStages';
@@ -108,9 +109,13 @@ const chartSpec: { key: keyof Sample; title: string; subtitle: string; unit: str
   { key: 'mongoOperationsPerSecond', title: 'Database operations', subtitle: 'Server-wide operations · includes monitoring', unit: 'ops/s', color: '#c084fc' },
 ];
 export default function SystemStatusPage() {
+  return <Suspense fallback={<p role="status">Loading panel…</p>}><Panel /></Suspense>;
+}
+
+function Panel() {
   const [now, setNow] = useState(0);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(timer); }, []);
-  const reduce = useReducedMotion(); const [tab, setTab] = useState<'overview' | 'database' | 'deployments' | 'infrastructure'>('overview');
+  const reduce = useReducedMotion(); const [tab, setTab] = usePanelTab(['overview', 'database', 'deployments', 'infrastructure'] as const, 'overview');
   const [paused, setPaused] = useState(false), [minutes, setMinutes] = useState(15), [selected, setSelected] = useState('latest');
   const [kind, setKind] = useState<'build' | 'runtime'>('build'), [search, setSearch] = useState(''), [follow, setFollow] = useState(true);
   const scroll = useRef<HTMLDivElement>(null);

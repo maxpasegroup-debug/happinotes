@@ -1,7 +1,7 @@
 'use client';
 
 import { HeroUIProvider, Switch, ToastProvider } from '@heroui/react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import ConfirmationProvider from './ConfirmationProvider';
@@ -27,6 +27,7 @@ export function AdminThemeSwitch({ grouped = false }: { grouped?: boolean }) {
 
 export default function AdminProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const assistantPage = usePathname() === '/admin/assistant';
   const reducedMotion = useReducedMotion();
   const [mode, setPreference] = useState<Mode>('dark');
   useEffect(() => {
@@ -57,6 +58,6 @@ export default function AdminProvider({ children }: { children: ReactNode }) {
   return <AdminAppearance.Provider value={{ mode, select }}><HeroUIProvider navigate={router.push} disableAnimation={Boolean(reducedMotion)}>
     <AdminActionTooltips />
     <ToastProvider placement="bottom-right" toastOffset={24} maxVisibleToasts={4} />
-    <AdminPwaProvider><ConfirmationProvider><div className={`${mode} admin-ui min-h-screen bg-background text-foreground`}>{children}</div></ConfirmationProvider></AdminPwaProvider>
+    <AdminPwaProvider><ConfirmationProvider><div className={`${mode} admin-ui ${assistantPage ? 'h-dvh' : 'min-h-screen'} bg-background text-foreground`}>{children}</div></ConfirmationProvider></AdminPwaProvider>
   </HeroUIProvider></AdminAppearance.Provider>;
 }

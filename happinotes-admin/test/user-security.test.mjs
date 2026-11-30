@@ -50,6 +50,27 @@ test("requires admin authentication and validates IDs before contacting provider
   );
   assert.equal(catalogCalls(fetchMock), 0);
 });
+test("assistant geolocation lookup uses the authorized device and skips the image search", async () => {
+  const deviceId = "64b000000000000000000003";
+  const device = { _id: deviceId, publicIp: "8.8.8.17", deviceModel: "Pixel 7" };
+  mock.method(globalThis, "fetch", async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname === "backend.example") {
+      assert.equal(url.searchParams.get("lookupUserId"), id);
+      assert.equal(url.searchParams.get("deviceId"), deviceId);
+      return Response.json({ users: [{ id, devices: [device] }] });
+    }
+    assert.equal(url.hostname, "ipapi.co");
+    assert.equal(url.pathname, "/8.8.8.17/json/");
+    assert.equal(options.headers.Authorization, undefined);
+    return Response.json({ latitude: 1, longitude: 2, city: "Example" });
+  });
+  const response = await handleSecurityLookup(request("&fields=geo&deviceId=" + deviceId, "Bearer geo-only"), "https://backend.example");
+  const result = await response.json();
+  assert.equal(result.geo.city, "Example");
+  assert.equal(result.deviceId, deviceId);
+  assert.equal(result.device, undefined);
+});
 test("denied backend admin access cannot trigger public lookups", async () => {
   const fetchMock = mock.method(globalThis, "fetch", async (url, options) => {
     assert.ok(
