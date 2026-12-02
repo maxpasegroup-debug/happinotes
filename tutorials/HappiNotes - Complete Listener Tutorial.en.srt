@@ -1,0 +1,288 @@
+1
+00:00:01,696 --> 00:00:05,591
+Enter your email and password to sign in,
+or choose Continue with Google.
+
+2
+00:00:05,591 --> 00:00:09,226
+If prompted to link an existing account,
+confirm with your password.
+
+3
+00:00:09,426 --> 00:00:13,646
+Choose Create account, enter your name
+and email, and verify the six digit code.
+
+4
+00:00:13,646 --> 00:00:14,986
+You can resend the code.
+
+5
+00:00:14,986 --> 00:00:16,994
+Then choose and confirm a password.
+
+6
+00:00:17,213 --> 00:00:19,293
+Enter the six digit code from your email.
+
+7
+00:00:19,293 --> 00:00:21,323
+Use Resend code if it expires.
+
+8
+00:00:21,323 --> 00:00:25,152
+Next, enter and confirm your password to
+finish creating your account.
+
+9
+00:00:25,348 --> 00:00:27,188
+Request a reset code by email.
+
+10
+00:00:27,188 --> 00:00:30,546
+Enter the code and a new password, then
+return to sign in.
+
+11
+00:00:30,926 --> 00:00:33,346
+Choose a listening language beside
+Discover.
+
+12
+00:00:33,346 --> 00:00:35,796
+Swipe the featured carousel or use its
+dots.
+
+13
+00:00:35,796 --> 00:00:39,544
+Browse the lifebook, Happy Bytes and
+Coming Soon shelves, or pull down
+
+14
+00:00:39,544 --> 00:00:40,148
+to refresh.
+
+15
+00:00:40,383 --> 00:00:42,293
+The bell opens notifications.
+
+16
+00:00:42,293 --> 00:00:44,618
+Tap a story announcement to open its
+lifebook.
+
+17
+00:00:44,618 --> 00:00:47,323
+Pull down or use refresh to check for
+updates.
+
+18
+00:00:47,323 --> 00:00:48,847
+Drag the handle to close.
+
+19
+00:00:49,062 --> 00:00:52,722
+Search by title and switch between all
+results, lifebooks and Bytes.
+
+20
+00:00:52,722 --> 00:00:57,042
+Filter by language, category, access, or
+new, old and upcoming releases.
+
+21
+00:00:57,042 --> 00:00:59,380
+Clear filters or refresh to start again.
+
+22
+00:00:59,594 --> 00:01:02,299
+Read the description and use More or Less
+to expand it.
+
+23
+00:01:02,299 --> 00:01:05,459
+Bookmark the story, choose a lesson, or
+tap Start listening.
+
+24
+00:01:05,459 --> 00:01:07,177
+Locked lessons lead to Premium.
+
+25
+00:01:07,386 --> 00:01:11,631
+Play or pause, drag the progress slider,
+or use the arrows to change lessons.
+
+26
+00:01:11,631 --> 00:01:13,556
+Available lessons play in sequence.
+
+27
+00:01:13,556 --> 00:01:15,818
+Save the story to your library or share
+it.
+
+28
+00:01:16,162 --> 00:01:17,807
+Tap a Byte for a short listen.
+
+29
+00:01:17,807 --> 00:01:19,932
+Use its bookmark to save or remove it.
+
+30
+00:01:19,932 --> 00:01:23,237
+Scroll the filter row for language,
+access and category, or pull down
+
+31
+00:01:23,237 --> 00:01:24,471
+to refresh.
+
+32
+00:01:24,711 --> 00:01:26,591
+Find saved lifebooks and Bytes here.
+
+33
+00:01:26,591 --> 00:01:30,406
+Switch content type, narrow the filters,
+or tap a card to open it.
+
+34
+00:01:30,406 --> 00:01:32,497
+Use the bookmark to remove an item.
+
+35
+00:01:32,723 --> 00:01:36,438
+While browsing, use the small player
+above the tabs to pause or resume.
+
+36
+00:01:36,438 --> 00:01:40,167
+Tap the title to return to the full
+player, or close it with the cross.
+
+37
+00:01:40,353 --> 00:01:42,673
+Your profile shows your account and
+membership.
+
+38
+00:01:42,673 --> 00:01:46,083
+Choose light, dark or automatic
+appearance, change the app language,
+
+39
+00:01:46,083 --> 00:01:47,906
+or switch animations on and off.
+
+40
+00:01:48,154 --> 00:01:50,579
+Open Personalisation, then Accent
+colours.
+
+41
+00:01:50,579 --> 00:01:54,044
+Premium members can choose a colour
+combination for the whole app
+
+42
+00:01:54,044 --> 00:01:55,673
+or restore the default colours.
+
+43
+00:01:55,923 --> 00:01:59,508
+Device details shows your device name,
+battery, network and app timing.
+
+44
+00:01:59,508 --> 00:02:02,444
+Run the speed test here to measure your
+connection.
+
+45
+00:02:02,633 --> 00:02:06,083
+Security reporting and location sharing
+have separate controls.
+
+46
+00:02:06,083 --> 00:02:08,728
+Review the location permission before
+sharing.
+
+47
+00:02:08,728 --> 00:02:11,618
+At the bottom of Profile, Logout asks you
+to confirm.
+
+48
+00:02:11,840 --> 00:02:14,935
+See Premium benefits and the price
+available from your store.
+
+49
+00:02:14,935 --> 00:02:18,925
+Subscribe, restore a previous purchase,
+or open subscription details
+
+50
+00:02:18,925 --> 00:02:20,900
+to review renewal and manage billing.
+
+51
+00:02:21,100 --> 00:02:22,750
+Read the renewal details here.
+
+52
+00:02:22,750 --> 00:02:26,400
+The store link on your phone lets you
+manage or cancel your subscription.
+
+53
+00:02:26,400 --> 00:02:29,092
+You can also open the privacy policy and
+terms.
+
+54
+00:02:29,323 --> 00:02:33,353
+Open a policy to read about privacy,
+terms, subscriptions, refunds, cookies,
+
+55
+00:02:33,353 --> 00:02:36,473
+acceptable use, copyright or account
+deletion.
+
+56
+00:02:36,473 --> 00:02:39,106
+Support and complaint contacts are listed
+here.
+
+57
+00:02:39,303 --> 00:02:42,928
+Review what deletion removes and manage
+store billing separately.
+
+58
+00:02:42,928 --> 00:02:46,143
+To request deletion, follow the identity
+and confirmation steps.
+
+59
+00:02:46,143 --> 00:02:48,380
+Return here to check the request status.
+
+60
+00:02:48,593 --> 00:02:51,213
+About shows the app version, the
+development status
+
+61
+00:02:51,213 --> 00:02:52,948
+and the team behind HappiNotes.
+
+62
+00:02:52,948 --> 00:02:55,398
+You can return here to replay the
+tutorial.
+
