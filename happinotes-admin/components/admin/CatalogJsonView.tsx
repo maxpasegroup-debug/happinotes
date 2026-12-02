@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import { ModalBody, ModalContent, ModalHeader, Pagination, Tab, Tabs } from "@heroui/react";
 import { mediaUrl } from "@/lib/api";
 import Image from "next/image";
@@ -38,6 +39,7 @@ function JsonCell({ field, value }: { field: string; value: unknown }) {
 
 export default function CatalogJsonView<Item extends CatalogRecord>({ items, label, pageSize, busyId, onEdit, onDelete, onSaveValue }: JsonViewProps<Item>) {
   const [format, setFormat] = useState<"raw" | "table">("raw");
+  const formatMotion = usePanelMotion<HTMLElement>(format);
   const [preview, setPreview] = useState<{ src: string; title: string } | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
   const [page, setPage] = useState(1);
@@ -50,7 +52,7 @@ export default function CatalogJsonView<Item extends CatalogRecord>({ items, lab
   }, [items]);
 
   return (
-    <section aria-label={`${label}s JSON view`} className="min-w-0 overflow-hidden rounded-2xl border border-divider bg-content1">
+    <section ref={formatMotion} aria-label={`${label}s JSON view`} className="min-w-0 overflow-hidden rounded-2xl border border-divider bg-content1">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider p-4">
         <Tabs aria-label="JSON format" size="sm" selectedKey={format} onSelectionChange={key => setFormat(key === "table" ? "table" : "raw")}>
           <Tab key="raw" title="JSON data" />

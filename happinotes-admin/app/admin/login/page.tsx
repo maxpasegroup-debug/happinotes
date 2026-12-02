@@ -92,7 +92,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen bg-background lg:grid-cols-2">
+    <main className="admin-signin grid min-h-screen bg-background lg:grid-cols-2">
       <section className="relative hidden flex-col justify-between overflow-hidden border-r border-divider bg-content1 p-14 lg:flex">
         <div className="absolute -left-40 top-1/4 h-[500px] w-[500px] rounded-full bg-primary/[0.07] blur-3xl" />
         <div className="relative flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-xl font-bold">h.</span><p className="text-xl font-bold tracking-tight">HappiNotes</p></div>

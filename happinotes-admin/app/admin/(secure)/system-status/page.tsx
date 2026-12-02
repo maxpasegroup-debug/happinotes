@@ -1,4 +1,5 @@
 'use client';
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import { usePanelTab } from '@/lib/use-panel-tab';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Card, CardBody, CardHeader, Chip, Divider, Input, Progress, Select, SelectItem, Skeleton, Switch, Tab, Tabs, Tooltip } from '@heroui/react';
@@ -118,6 +119,7 @@ function Panel() {
   const reduce = useReducedMotion(); const [tab, setTab] = usePanelTab(['overview', 'database', 'deployments', 'infrastructure'] as const, 'overview');
   const [paused, setPaused] = useState(false), [minutes, setMinutes] = useState(15), [selected, setSelected] = useState('latest');
   const [kind, setKind] = useState<'build' | 'runtime'>('build'), [search, setSearch] = useState(''), [follow, setFollow] = useState(true);
+  const logMotion = usePanelMotion<HTMLDivElement>(kind);
   const scroll = useRef<HTMLDivElement>(null);
   const system = useMonitor<SystemStatus>('', 5000, !paused);
   const builds = useMonitor<Deployments>('/deployments', 10000, !paused);
@@ -170,7 +172,7 @@ function Panel() {
           <Card shadow="none" className="min-w-0 border border-divider bg-content1"><CardHeader className="block border-b border-divider p-5 sm:p-6"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold">{kind === 'build' ? 'Build output' : 'Runtime output'}</h2><p className="mt-1 text-xs leading-5 text-default-500">Latest 200 lines · refreshed every 5 seconds · credentials redacted</p></div><Chip color={deploymentTone(deployment?.status)} variant="flat">{deployment?.status || 'No build selected'}</Chip></div>
             <div className="mt-5 flex flex-wrap items-center gap-3"><Tabs aria-label="Log type" size="sm" selectedKey={kind} onSelectionChange={key => setKind(key as typeof kind)} color="primary" variant="bordered" disableAnimation={Boolean(reduce)}><Tab key="build" title="Build logs" /><Tab key="runtime" title="Runtime logs" /></Tabs><Input aria-label="Filter log lines" size="sm" value={search} onValueChange={setSearch} placeholder="Find in logs…" startContent={<MetricIcon name="search" />} isClearable onClear={() => setSearch('')} className="min-w-[150px] flex-1" classNames={{ inputWrapper: 'border border-divider bg-foreground/5' }} /><Switch size="sm" isSelected={follow} onValueChange={setFollow} classNames={{ label: 'text-xs text-default-500' }}>Auto-scroll</Switch></div>
             {deployment && <DeploymentStages status={deployment.status} live={!paused && !builds.error} />}
-          </CardHeader><CardBody className="p-0">
+          </CardHeader><CardBody ref={logMotion} className="p-0">
             {logs.error && <div className="p-4"><Notice>{logs.error} The displayed lines are from the last successful update.</Notice></div>}
             <div ref={scroll} role="region" aria-label="Deployment log output" tabIndex={0} className="h-[480px] overflow-auto p-5 font-mono text-[11px] leading-7 focus-visible:outline-primary">{filteredLogs.map((line, i) => <div key={`${line.timestamp}-${i}`} className="flex gap-4 border-b border-divider hover:bg-foreground/[.025]"><span className="shrink-0 select-none text-default-500">{new Date(line.timestamp).toLocaleTimeString()}</span><span className={`whitespace-pre-wrap break-all ${line.severity === 'error' ? 'text-rose-700 dark:text-rose-300' : ['warn', 'warning'].includes(line.severity) ? 'text-amber-700 dark:text-amber-300' : 'text-default-600'}`}>{line.message}</span></div>)}{!filteredLogs.length && <div className="flex h-full flex-col items-center justify-center gap-4 text-center text-default-500"><MetricIcon name={search ? 'search' : 'build'} /><p>{logs.busy && !logs.data ? 'Reading deployment logs…' : search && logs.data?.logs.length ? 'No log lines match your search.' : 'No log lines available for this deployment yet.'}</p></div>}</div>
             <Divider className="bg-foreground/[.07]" /><div className="flex justify-between px-5 py-3 text-[10px] text-default-500"><span>{filteredLogs.length} lines shown</span><span>{paused ? 'Updates paused' : 'Updates every 5 seconds'}</span></div>

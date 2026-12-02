@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
 import TitleDescriptionButton from '@/components/admin/TitleDescriptionButton';
 import CatalogJsonView from "@/components/admin/CatalogJsonView";
@@ -69,6 +70,7 @@ export default function HappyBitesAdminPage() {
   const [draft, setDraft] = useState<HappyBiteDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [showJson, setShowJson] = useState(false);
+  const catalogMotion = usePanelMotion<HTMLElement>(showJson);
   const [exporting, setExporting] = useState(false);
   const [operation, setOperation] = useState("");
   const [thumbnailFile, setThumbnailFile] = useState<File>();
@@ -253,7 +255,7 @@ export default function HappyBitesAdminPage() {
     finally { locked.current = false; setOperation(''); }
   };
 
-  return <section className="w-full min-w-0 space-y-6 text-foreground">
+  return <section ref={catalogMotion} className="w-full min-w-0 space-y-6 text-foreground">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-700 dark:text-orange-300">Content management</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">Happy Bites</h1>

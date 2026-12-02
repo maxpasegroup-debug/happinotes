@@ -1,6 +1,6 @@
 export function bookStatusCounts(books: ReadonlyArray<{ status?: string }>) {
   return [
-    { label: 'Published', color: '#f27055', count: books.filter((book) => book.status === 'live').length },
+    { label: 'Published', color: '#6cbb9b', count: books.filter((book) => book.status === 'live').length },
     { label: 'Coming soon', color: '#f5b74f', count: books.filter((book) => book.status === 'coming_soon').length },
     { label: 'Drafts', color: '#8490a6', count: books.filter((book) => book.status === 'draft').length },
     { label: 'Other', color: '#a78bfa', count: books.filter((book) => !['live', 'coming_soon', 'draft'].includes(book.status ?? '')).length },
@@ -24,13 +24,13 @@ export function monthlyUserSignups(users: ReadonlyArray<{ createdAt?: string }>,
   return { months, missingDates };
 }
 
-export type AnalyticsBook = { contentType?: string; status?: string; type?: string; language?: string; createdAt?: string };
-export type AnalyticsBite = { published?: boolean; accessType?: string; category?: string; durationSeconds?: number; createdAt?: string };
+export type AnalyticsBook = { _id?: string; title?: string; contentType?: string; status?: string; type?: string; language?: string; createdAt?: string };
+export type AnalyticsBite = { _id?: string; title?: string; published?: boolean; accessType?: string; category?: string; durationSeconds?: number; createdAt?: string };
 export type AnalyticsUser = { createdAt?: string; blocked?: boolean };
 export type AnalyticsStats = { totalUsers: number; activePremiumSubscribers: number };
 export type AnalyticsSnapshot = { books: AnalyticsBook[] | null; bites: AnalyticsBite[] | null; users: AnalyticsUser[] | null; stats: AnalyticsStats | null; loadedAt: number; failed: string[] };
 export type ChartGroup = { label: string; count: number; color: string };
-const chartColors = ['#fb923c', '#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#94a3b8'];
+const chartColors = ['#8b70dc', '#49ae91', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#94a3b8'];
 export function distribution(values: string[]): ChartGroup[] {
   const counts = new Map<string, number>();
   values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
@@ -64,12 +64,12 @@ export function applicationCharts(data: AnalyticsSnapshot, months: 6 | 12) {
     return bucket === index;
   }).length }));
   const total = data.stats?.totalUsers, premium = data.stats?.activePremiumSubscribers;
-  const membership = typeof total === 'number' && Number.isInteger(total) && total >= 0 && typeof premium === 'number' && Number.isInteger(premium) && premium >= 0 && premium <= total ? [{ label: 'Active Pro', count: premium, color: '#fb923c' }, { label: 'No active Pro', count: total - premium, color: '#475569' }] : null;
+  const membership = typeof total === 'number' && Number.isInteger(total) && total >= 0 && typeof premium === 'number' && Number.isInteger(premium) && premium >= 0 && premium <= total ? [{ label: 'Active Pro', count: premium, color: '#8b70dc' }, { label: 'No active Pro', count: total - premium, color: '#c6bddf' }] : null;
   return {
     books, bites, users,
     signups: analyticsMonths(users, months, now), bookGrowth: analyticsMonths(books, months, now), biteGrowth: analyticsMonths(bites, months, now),
-    catalog: [{ label: 'Life Books', count: books.length, color: '#fb923c' }, { label: 'Happy Bites', count: bites.length, color: '#38bdf8' }],
-    publication: [...bookStatusCounts(books).map(group => ({ ...group, label: `Books · ${group.label}` })), { label: 'Bites · Published', count: bites.filter(item => item.published === true).length, color: '#38bdf8' }, { label: 'Bites · Drafts', count: bites.filter(item => item.published !== true).length, color: '#64748b' }],
+    catalog: [{ label: 'Life Books', count: books.length, color: '#8b70dc' }, { label: 'Happy Bites', count: bites.length, color: '#49ae91' }],
+    publication: [...bookStatusCounts(books).map(group => ({ ...group, label: `Books · ${group.label}` })), { label: 'Bites · Published', count: bites.filter(item => item.published === true).length, color: '#49ae91' }, { label: 'Bites · Drafts', count: bites.filter(item => item.published !== true).length, color: '#64748b' }],
     access: distribution(access), membership,
     languages: distribution(books.map(item => item.language?.trim().toLowerCase() || 'Not specified')),
     categories: distribution(bites.map(item => item.category?.trim().toLowerCase() || 'Uncategorized')),

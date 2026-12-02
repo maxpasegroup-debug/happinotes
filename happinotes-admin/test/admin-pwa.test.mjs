@@ -76,7 +76,7 @@ test('installation caches public fallback assets only and activation leaves othe
   sw.stores.set('happinotes-admin-offline-old', new Map());
   sw.stores.set('reader-cache', new Map());
   await sw.lifecycle('install');
-  const cache = sw.stores.get('happinotes-admin-offline-v1');
+  const cache = sw.stores.get('happinotes-admin-offline-v2');
   assert.ok(cache.has('/admin/offline.html'));
   for (const url of cache.keys()) {
     assert.ok(url === '/admin/offline.html' || url.startsWith('/admin/icons/'));

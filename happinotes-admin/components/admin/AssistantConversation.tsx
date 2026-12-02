@@ -1,5 +1,6 @@
 'use client';
 
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -126,6 +127,7 @@ export default function AssistantConversation({ overlay }: { overlay?: Overlay }
   const [turns, setTurns] = useState<Turn[]>([]);
   const [modes, setModes] = useState<Mode[]>([]);
   const [mode, setMode] = useState('ask');
+  const modeMotion = usePanelMotion<HTMLElement>(mode);
   const [question, setQuestion] = useState('');
   const [more, setMore] = useState(false);
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
@@ -281,7 +283,7 @@ export default function AssistantConversation({ overlay }: { overlay?: Overlay }
       </ScrollShadow>
     </aside>}
     {!overlay && modeSelect}
-    <section aria-label="Assistant conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-content1">
+    <section ref={modeMotion} aria-label="Assistant conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-content1">
       {removal && <div className="shrink-0 border-b border-divider px-4 py-2 sm:px-8">
         <div role="group" aria-label="Confirm deletion" className="mx-auto flex max-w-4xl flex-wrap items-center gap-2">
           <p className="min-w-36 flex-1 text-sm">{removal === 'all' ? 'Permanently clear your entire chat history?' : 'Delete this question and its reply?'}</p>

@@ -1,3 +1,5 @@
+import './fonts.css';
+import './workspace.css';
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import AdminProvider from '@/components/admin/AdminProvider';
@@ -18,7 +20,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#F27055',
+  themeColor: '#7154ce',
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

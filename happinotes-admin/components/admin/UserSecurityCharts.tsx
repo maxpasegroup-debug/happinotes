@@ -1,5 +1,6 @@
 'use client';
 
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Accordion, AccordionItem, Button, Pagination, Skeleton, Modal, ModalBody, ModalContent, ModalHeader, ModalFooter, Tooltip } from '@heroui/react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -279,6 +280,7 @@ export function AdvancedUserSecurityTopology({ users }: { users: SecurityUser[] 
   const controlsRef = useRef<{ reset: () => void } | null>(null);
   const reduce = useReducedMotion();
   const [mode, setMode] = useState<TopologyMode>('topology');
+  const networkMotion = usePanelMotion<HTMLDivElement>(mode);
   const [unsupported, setUnsupported] = useState(false);
   const [hovered, setHovered] = useState<AdvancedTopologyNode | null>(null);
   const [selected, setSelected] = useState<AdvancedTopologyNode | null>(null);
@@ -496,7 +498,7 @@ export function AdvancedUserSecurityTopology({ users }: { users: SecurityUser[] 
   }, [reduce, topology]);
 
   const resetCamera = () => { controlsRef.current?.reset(); setSelected(null); setHovered(null); };
-  return <div className="space-y-4">
+  return <div ref={networkMotion} className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-cyan-300">NOC telemetry · DEMO DATA</p><h2 className="mt-1.5 text-xl font-semibold tracking-tight text-slate-100">Network Topology Map</h2><p className="mt-1 text-xs text-slate-400">Interactive 3D relationships from the current security snapshot.</p></div><div className="flex items-center gap-2"><span className="flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />Simulation active</span><Button size="sm" variant="bordered" onPress={resetCamera}>Reset view</Button></div></div>
     <div role="tablist" aria-label="Network monitoring views" className="flex w-full gap-1 overflow-x-auto rounded-xl border border-white/[.08] bg-[#0b1119] p-1">{topologyModes.map(item => <button key={item.id} type="button" role="tab" aria-selected={mode === item.id} onClick={() => setMode(item.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors ${mode === item.id ? 'bg-cyan-400/15 text-cyan-200' : 'text-slate-500 hover:bg-white/[.04] hover:text-slate-200'}`}>{item.label}</button>)}</div>
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_265px]">

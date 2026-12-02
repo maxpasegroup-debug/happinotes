@@ -1,5 +1,6 @@
 "use client";
 
+import { usePanelMotion } from '@/components/admin/usePanelMotion';
 import ThumbnailDescription from '@/components/admin/ThumbnailDescription';
 import Image from "next/image";
 import CatalogJsonView from "@/components/admin/CatalogJsonView";
@@ -216,6 +217,7 @@ export default function ContentManagement({ activeModule }: { activeModule: Modu
   const reducedMotion = useReducedMotion();
   const [bookSearch, setBookSearch] = useState("");
   const [bookStatus, setBookStatus] = useState<"all" | Status>("all");
+  const catalogMotion = usePanelMotion<HTMLDivElement>(showJson ? "json" : bookStatus);
   const [bookAccess, setBookAccess] = useState("all");
   const [booksPage, setBooksPage] = useState(1);
   const [users, setUsers] = useState<User[]>([]);
@@ -702,7 +704,7 @@ export default function ContentManagement({ activeModule }: { activeModule: Modu
   }, [bookSearch, bookStatus, bookAccess]);
 
   return (
-    <div className="w-full min-w-0 space-y-7">
+    <div ref={catalogMotion} className="w-full min-w-0 space-y-7">
       <header className={`flex flex-wrap items-start justify-between gap-4 ${activeModule === "users" ? "px-5 sm:px-8 lg:px-10" : ""}`}><div><p className="text-xs font-bold uppercase tracking-widest text-primary">{activeModule === 'users' ? 'Account management' : 'Content management'}</p><h1 className="mt-2 text-3xl font-bold">{activeModule === 'users' ? 'Users' : 'Life Books'}</h1><p className="mt-2 text-sm text-default-400">{activeModule === 'users' ? 'Manage the people in your HappiNotes community.' : 'Create, publish and organize your Life Book library.'}</p></div>{activeModule === "lifebooks" ? <div className="flex flex-wrap gap-2"><AdminButton variant="bordered" disabled={loading || exportingBooks || !lifebooks.length} onPress={exportBooks}>{exportingBooks ? 'Exporting…' : 'Export CSV'}</AdminButton><AdminButton variant={showJson ? "flat" : "bordered"} color={showJson ? "primary" : "default"} aria-pressed={showJson} disabled={loading} onPress={() => setShowJson(value => !value)}>{showJson ? "Back to library" : "JSON view"}</AdminButton>{!showJson && <AdminButton color="primary" disabled={loading} startContent={<LibraryIcon name="plus" className="h-4 w-4" />} onPress={() => void openCreate("lifebook")}>Add New Life Book</AdminButton>}</div> : null}</header>
 
       {activeModule === "lifebooks" && (loading ? <StoryBooksSkeleton /> : showJson ? (

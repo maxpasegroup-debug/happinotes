@@ -1,7 +1,7 @@
 /* Only public offline assets are cached. Admin pages, APIs, uploads and tokens
    always go to the network and never enter the service-worker cache. */
 const CACHE_PREFIX = 'happinotes-admin-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = '/admin/offline.html';
 const OFFLINE_ASSETS = [
   OFFLINE_URL,

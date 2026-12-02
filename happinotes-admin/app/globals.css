@@ -235,36 +235,6 @@ body.light .admin-chat-popup {
 @media (prefers-reduced-motion: reduce) { .admin-modal-panel { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .admin-ui *, .admin-ui *::before, .admin-ui *::after { scroll-behavior: auto !important; } }
 
-/* The main HH:MM digits use SVG lighting for rounded, translucent edges. */
-.admin-clock-glass { filter: drop-shadow(0 8px 12px rgb(0 0 0 / 18%)); }
-.admin-clock-glass-shine { animation: admin-clock-glass-shine 7s ease-in-out infinite alternate; }
-@keyframes admin-clock-glass-shine { from { opacity: .25; } to { opacity: .9; } }
-@media (prefers-reduced-motion: reduce) {
-  .admin-clock-glass-shine { animation: none; opacity: .55; }
-}
-@media (forced-colors: active) {
-  .admin-clock-glass { filter: none; }
-  .admin-clock-glass-body { fill: CanvasText; stroke: none; }
-  .admin-clock-glass-light, .admin-clock-glass-shine { display: none; }
-}
-
-.admin-check-glass-title {
-  color: #ffead8;
-  text-shadow: 0 2px 24px rgb(253 186 116 / 8%);
-}
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .admin-check-glass-title {
-    background: linear-gradient(175deg, #fffaf3 8%, #f8dcc7 38%, #c38e77 52%, #ffe7d3 60%, #eab697 95%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-stroke: .35px rgb(255 239 219 / 25%);
-  }
-}
-@media (forced-colors: active) {
-  .admin-check-glass-title { color: CanvasText; background: none; -webkit-text-stroke: 0; text-shadow: none; }
-}
-
 /* Keep the featured priority marker close to its content column. */
 table[aria-label="Featured content library"] { table-layout: fixed; }
 table[aria-label="Featured content library"] th:first-child,
@@ -317,7 +287,3 @@ section:has(table[aria-label="User security accounts"]) > .flex.items-center.jus
 body.light:has(.admin-ui) { --background: #f6f7fa; --foreground: #202633; color-scheme: light; }
 body.light .admin-native-input { background: #fff; color: #202633; border-color: #ccd3dd; }
 body.light .admin-file-input::file-selector-button { color: #92371f; }
-.admin-rest-gradient { background: radial-gradient(ellipse at 50% 100%, #51231c, #201314 45%, #100c0d 85%); }
-body.light .admin-rest-gradient { background: radial-gradient(ellipse at 50% 100%, #f6bea5, #fff0e5 45%, #fffaf6 85%); }
-body.light .admin-check-glass-title { background: none; color: #703421; -webkit-text-stroke: 0; }
-body.light .admin-clock-glass-body { stroke: #a66950; }
