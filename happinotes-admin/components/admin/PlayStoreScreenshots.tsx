@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { Alert, Button, Card, CardBody, ModalBody, ModalContent, ModalFooter, ModalHeader, Select, SelectItem, Spinner } from '@heroui/react';
+import { Accordion, AccordionItem, type AccordionProps, Alert, Button, Card, CardBody, ModalBody, ModalContent, ModalFooter, ModalHeader, Select, SelectItem, Skeleton } from '@heroui/react';
 import { apiRequest, ApiRequestError } from '@/lib/api';
 import AdminModal from './AdminModal';
 import ActionIcon from './ActionIcon';
@@ -33,6 +33,21 @@ type Change = { type: DeviceType; language: string; label: string } & (
   { kind: 'add' } | { kind: 'replace' | 'delete'; image: StoreImage }
 );
 type Notice = { color: 'success' | 'warning'; title: string; description?: string };
+
+function ScreenshotGroupsSkeleton() {
+  return <div role="status">
+    <span className="sr-only">Loading screenshots…</span>
+    <div aria-hidden="true" className="divide-y divide-divider rounded-xl border border-divider motion-reduce:[&_*::before]:animate-none">
+      {Object.values(devices).map(device => <div key={device} className="flex items-center justify-between px-4 py-3">
+        <div className="flex h-11 flex-col justify-center gap-2">
+          <Skeleton className="h-4 rounded-md" style={{ width: `${device.length}ch` }} />
+          <Skeleton className="h-3 w-28 rounded-md" />
+        </div>
+        <Skeleton className="size-4 rounded-md" />
+      </div>)}
+    </div>
+  </div>;
+}
 
 function Preview({ url, label }: { url: string; label: string }) {
   const [failed, setFailed] = useState(false);
@@ -153,6 +168,7 @@ export default function PlayStoreScreenshots({ apps, selected, onSelect, token, 
   refreshedAt?: string;
 }) {
   const [language, setLanguage] = useState('');
+  const [expandedDevices, setExpandedDevices] = useState<AccordionProps['selectedKeys']>([]);
   const [attempt, setAttempt] = useState(0);
   const [listing, setListing] = useState<Listing | null>(null);
   const [finished, setFinished] = useState('');
@@ -191,54 +207,59 @@ export default function PlayStoreScreenshots({ apps, selected, onSelect, token, 
           {apps.map(app => <SelectItem key={app.packageName} textValue={app.appName}>{app.appName} · {app.packageName}</SelectItem>)}
         </Select>
         {Boolean(listing?.languages.length) && <Select label="Listing language" className="sm:max-w-xs" disallowEmptySelection
-          selectedKeys={activeLanguage ? [activeLanguage] : []} onSelectionChange={keys => { setLanguage(String(Array.from(keys)[0])); setNotice(null); }}>
+          selectedKeys={activeLanguage ? [activeLanguage] : []} onSelectionChange={keys => {
+            const next = String(Array.from(keys)[0]);
+            if (next !== activeLanguage) setExpandedDevices([]);
+            setLanguage(next);
+            setNotice(null);
+          }}>
           {listing!.languages.map(locale => <SelectItem key={locale}>{locale}</SelectItem>)}
         </Select>}
       </div>
       {notice && <Alert color={notice.color} title={notice.title} description={notice.description} onClose={() => setNotice(null)} />}
-      {loading ? <div role="status"><Spinner size="sm" label="Loading screenshots…" /></div>
+      {loading ? <ScreenshotGroupsSkeleton />
         : error ? <Alert color="warning" title="Screenshots unavailable" description={error} endContent={retry} />
-        : groups.length ? <>
-          {groups.map(group => <section key={group.type} className="space-y-3 border-t border-divider pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-semibold">{devices[group.type]}</h3>
-                {!group.error && <p className="text-sm text-default-600">{group.images.length} of {screenshotLimit} screenshots</p>}
-              </div>
+        : groups.length ? <Accordion aria-label="Screenshot device groups" variant="bordered" selectionMode="single"
+          selectedKeys={expandedDevices} onSelectionChange={setExpandedDevices}
+          className="rounded-xl border border-divider px-0 shadow-none"
+          itemClasses={{ trigger: 'px-4 py-3', title: 'text-base font-semibold', subtitle: 'text-sm text-default-600', content: 'space-y-3 px-4 pb-4 pt-0' }}>
+          {groups.map(group => {
+            const device = devices[group.type];
+            const count = group.error ? 'Count unavailable' : `${group.images.length} of ${screenshotLimit} screenshots`;
+            return <AccordionItem key={group.type} HeadingComponent="h3" title={device} subtitle={count} aria-label={`${device}, ${count}`}>
               <Button size="sm" color="primary" variant="flat" startContent={<ActionIcon name="add" />}
-                aria-label={`Add screenshot for ${devices[group.type]}`}
+                aria-label={`Add screenshot for ${device}`}
                 isDisabled={!listing?.language || Boolean(group.error) || group.images.length >= screenshotLimit}
                 onPress={() => {
                   if (listing?.language) {
                     setNotice(null);
-                    setChange({ kind: 'add', type: group.type, language: listing.language, label: devices[group.type] });
+                    setChange({ kind: 'add', type: group.type, language: listing.language, label: device });
                   }
                 }}>Add screenshot</Button>
-            </div>
-            {group.error ? <p className="text-sm text-default-600">{group.error}</p> :
-              group.images.length > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-                {group.images.map((image, i) => {
-                  const label = `${devices[group.type]} screenshot ${i + 1}`;
-                  const choose = (kind: 'replace' | 'delete') => {
-                    if (listing?.language && image.id) {
-                      setChange({ kind, image, type: group.type, language: listing.language, label });
-                      setNotice(null);
-                    }
-                  };
-                  return <div key={image.id || image.url} className="min-w-0 space-y-2">
-                    <Preview key={image.url} url={image.url} label={label} />
-                    <div className="flex flex-wrap gap-1">
-                      <Button size="sm" variant="flat" startContent={<ActionIcon name="edit" />} aria-label={`Replace ${label}`}
-                        isDisabled={!image.id} onPress={() => choose('replace')}>Replace</Button>
-                      <Button size="sm" variant="light" color="danger" startContent={<ActionIcon name="delete" />} aria-label={`Delete ${label}`}
-                        isDisabled={!image.id} onPress={() => choose('delete')}>Delete</Button>
-                    </div>
-                  </div>;
-                })}
-              </div>}
-          </section>)}
-          {groups.some(group => group.error) && <div>{retry}</div>}
-        </> : <p role="status" className="text-sm text-default-600">{listing?.language
+              {group.error ? <div className="space-y-2"><p className="text-sm text-default-600">{group.error}</p>{retry}</div> :
+                group.images.length > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+                  {group.images.map((image, i) => {
+                    const label = `${device} screenshot ${i + 1}`;
+                    const choose = (kind: 'replace' | 'delete') => {
+                      if (listing?.language && image.id) {
+                        setChange({ kind, image, type: group.type, language: listing.language, label });
+                        setNotice(null);
+                      }
+                    };
+                    return <div key={image.id || image.url} className="min-w-0 space-y-2">
+                      <Preview key={image.url} url={image.url} label={label} />
+                      <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="flat" startContent={<ActionIcon name="edit" />} aria-label={`Replace ${label}`}
+                          isDisabled={!image.id} onPress={() => choose('replace')}>Replace</Button>
+                        <Button size="sm" variant="light" color="danger" startContent={<ActionIcon name="delete" />} aria-label={`Delete ${label}`}
+                          isDisabled={!image.id} onPress={() => choose('delete')}>Delete</Button>
+                      </div>
+                    </div>;
+                  })}
+                </div>}
+            </AccordionItem>;
+          })}
+        </Accordion> : <p role="status" className="text-sm text-default-600">{listing?.language
           ? `Google Play returned no screenshots for ${listing.language}.` : 'Google Play returned no store listings for this app.'}</p>}
     </CardBody>
     {change && app && <ScreenshotDialog change={change} app={app} token={token} onClose={() => setChange(null)}

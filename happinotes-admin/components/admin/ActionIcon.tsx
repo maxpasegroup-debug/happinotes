@@ -1,4 +1,5 @@
 const actionPaths = {
+  key: "M15.5 3a5.5 5.5 0 0 0-5.1 7.5L3 18v3h3v-2h2v-2h2l3.5-3.4A5.5 5.5 0 1 0 15.5 3Z M17.5 6.5h.01",
   add: "M12 5v14 M5 12h14",
   logout: "M10 4H4v16h6 M9 12h12 M16 7l5 5-5 5",
   email: "M3 5h18v14H3z M3 6l9 7 9-7",

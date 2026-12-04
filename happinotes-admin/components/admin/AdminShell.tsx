@@ -11,6 +11,7 @@ import { Autocomplete, AutocompleteItem, Avatar, BreadcrumbItem, Breadcrumbs, Bu
 import { AdminInstallButton } from './AdminPwaProvider';
 import { AdminThemeSwitch } from './AdminProvider';
 import QuickSettings from './QuickSettings';
+import CredentialsMenu from './CredentialsMenu';
 import QuickChat from './QuickChat';
 
 // Animate the actual panel, whose width is smaller than the overlay on mobile.
@@ -160,7 +161,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </Autocomplete>
           <Breadcrumbs size="sm" className="min-w-0 md:hidden" classNames={{ list: 'flex-nowrap overflow-hidden' }}><BreadcrumbItem href="/admin/dashboard">Admin</BreadcrumbItem><BreadcrumbItem>{current}</BreadcrumbItem></Breadcrumbs>
         </div>
-        <div className="flex shrink-0 items-center gap-3"><QuickSettings /><ButtonGroup aria-label="Workspace actions" size="sm" color="primary" variant="flat" radius="none" className="shrink-0 items-center overflow-hidden rounded-xl border border-primary/20 bg-primary/[.06]">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-3"><CredentialsMenu /><QuickSettings /><ButtonGroup aria-label="Workspace actions" size="sm" color="primary" variant="flat" radius="none" className="shrink-0 items-center overflow-hidden rounded-xl border border-primary/20 bg-primary/[.06]">
           <AdminThemeSwitch grouped />
           <AdminInstallButton />
         </ButtonGroup>
