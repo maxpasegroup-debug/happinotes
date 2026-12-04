@@ -43,13 +43,9 @@ const start = async (): Promise<void> => {
   await connectDB();
   await ensureAdminUser();
   await Promise.all([User.init(), GoogleBrowserSession.init(), UserDevice.init(), DeviceReferenceCache.init(), SecurityBlock.init()]);
-  // Do not accept provider events until the inbox collection and required
-  // indexes are ready. Mongoose autoIndex remains enabled in this app.
   await StoreNotificationInbox.init();
   await StoreNotificationReconciliationLease.init();
   await StoreNotificationOpsAudit.init();
-  // Transaction claim uniqueness must be ready before any purchase or
-  // notification route can accept requests.
   await StorePurchase.init();
   await SubscriptionPurchase.init();
   startProductProvisioningWorker();

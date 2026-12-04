@@ -8,12 +8,7 @@ import path from 'path';
 import { corsConfiguration } from './config/cors';
 
 const app = express();
-// Railway sits behind one reverse proxy and forwards the client address in
-// X-Forwarded-For. Trust that proxy so express-rate-limit can identify users.
 app.set('trust proxy', 1);
-// Media is served from this API and rendered by the separate admin web app
-// (and the mobile client). Helmet's default same-origin resource policy would
-// make those image/audio responses unusable cross-origin in a browser.
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -25,22 +20,15 @@ app.use(
 app.use(recordSystemRequest);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
 app.get('/health', (_req, res) => {
   res.json({ success: true, message: 'Happinotes Backend is running' });
 });
-
 const mediaStorageDir = process.env.MEDIA_STORAGE_DIR || path.join(process.cwd(), 'uploads');
 app.use('/uploads', express.static(mediaStorageDir, {
   fallthrough: true,
   maxAge: '1h',
 }));
-
-// Keep the original root API paths for existing clients and expose the
-// versioned /api prefix used by the Flutter application.
 app.use('/api', routes);
 app.use(routes);
-
 app.use(errorHandler);
-
 export default app;

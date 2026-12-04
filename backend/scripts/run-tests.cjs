@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-
-/**
- * Run the complete built-in Node test suite.
- *
- * The Windows Node test runner currently fails before executing any tests when
- * it tries to spawn one worker per test file (spawn EPERM). Node's supported
- * no-isolation mode keeps all files in one process and preserves the complete
- * test set. Other platforms retain the default file isolation.
- */
 const { spawnSync } = require('node:child_process');
 const { readdirSync } = require('node:fs');
 const { join } = require('node:path');

@@ -1,3 +1,4 @@
+import adminCredentialRoutes from './adminCredentialRoutes';
 import adminAssistantRoutes from './adminAssistantRoutes';
 import systemStatusRoutes from './systemStatusRoutes';
 import userSecurityRoutes from './userSecurityRoutes';
@@ -28,6 +29,7 @@ router.use('/account-deletion', accountDeletionRoutes);
 router.use('/contents', contentRoutes);
 router.use('/happy-bites', happyBiteRoutes);
 router.use('/collection', collectionRoutes);
+router.use('/admin/credentials', adminCredentialRoutes);
 router.use('/admin/assistant', adminAssistantRoutes);
 router.use('/admin/user-security', userSecurityRoutes);
 router.use('/admin/system-status', systemStatusRoutes);

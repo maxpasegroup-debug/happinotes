@@ -471,6 +471,14 @@ Validation: `npm run build` and `node --test test/systemStatus.test.cjs`.
 Reference: https://docs.railway.com/integrations/api and
 https://docs.railway.com/observability/metrics .
 
+## Admin credentials
+
+The key icon in the admin header opens **Credentials**. An admin can add a named credential or copy a saved value. Each admin sees their own saved credentials and the optional shared **GitHub** credential.
+
+Set `ADMIN_CREDENTIAL_ENCRYPTION_KEY` to a base64-encoded 32-byte random key for the backend. Generate it with `openssl rand -base64 32`. Keep the same key across restarts and replicas and back it up with deployment secrets. Saved values in MongoDB depend on this key for decryption. To configure the shared **GitHub** entry, set `ADMIN_GITHUB_TOKEN`. Either variable can instead use its `_FILE` counterpart pointing to a private file containing that value.
+
+The list endpoint returns credential names and IDs. A copy request returns the selected value over the authenticated connection. The admin can inspect that value in browser developer tools during Add or Copy.
+
 ## Google Play Console monitoring
 
 The admin-only `/admin/google-play` namespace reads the Android Publisher API
