@@ -26,6 +26,7 @@ export const adminPages = [
   page('Submission activity', '/admin/google-play?tab=submissions', 'Inspect Google Play submission activity.', 'submissions'),
   page('Reviews', '/admin/google-play?tab=reviews', 'Read Google Play reviews and filter by rating.', 'app reviews', 'ratings'),
   page('Play analytics', '/admin/google-play?tab=analytics', 'Inspect Android vitals and store analytics.', 'android vitals', 'play console analytics'),
+  page('Store screenshots', '/admin/google-play?tab=screenshots', 'View, replace or delete uploaded Play Store screenshots by language and device.', 'play store screenshots', 'listing screenshots'),
   page('Play integration', '/admin/google-play?tab=settings', 'Inspect the Play Console integration settings.', 'integration', 'integration settings'),
 ];
 

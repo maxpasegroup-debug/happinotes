@@ -1,4 +1,3 @@
-/** Explicit index migration for the restricted operational access audit collection. */
 exports.up = async function up(db) {
   const collection = db.collection('store_notification_ops_audit');
   await collection.createIndex(

@@ -30,9 +30,6 @@ async function comparePasswordResetOtp(userId: string, otp: string) {
   }
 
   if (!(await bcrypt.compare(otp, candidate.otpHash))) {
-    // Increment only incorrect attempts. MongoDB applies this condition and
-    // increment atomically, so parallel wrong guesses cannot overwrite one
-    // another or exceed the configured limit.
     await PasswordResetToken.updateOne(
       {
         _id: candidate._id,
@@ -57,9 +54,6 @@ export const testOtpResponse = (otp: string): Record<string, string> =>
   env.WHATSAPP_OTP_MODE === 'test' ? { testOtp: otp } : {};
 
 export function assertPhoneOtpDeliveryAvailable(): void {
-  // No WhatsApp/SMS provider is implemented in this repository. Generated
-  // phone OTPs are intentionally limited to local/test environments and must
-  // never be reported as delivered in production.
   if (env.WHATSAPP_OTP_MODE !== 'test') {
     throw new AppError('Phone OTP delivery is not configured; use email OTP or configure an approved provider.', 503);
   }
@@ -121,8 +115,6 @@ export const registerFcmToken = async (req: Request, res: Response, next: NextFu
     if (!token || token.length > 4096) {
       return next(new BadRequestError('A valid FCM token is required'));
     }
-
-    // A device token must belong to only the currently authenticated account.
     await User.updateMany(
       { _id: { $ne: req.user._id }, fcmTokens: token },
       { $pull: { fcmTokens: token } },
@@ -236,8 +228,6 @@ export const signup = async (
         name,
         phoneNumber,
         password: await bcrypt.hash(pin, 12),
-        // Administrator accounts are created only by ensureAdminUser. A phone
-        // number must never become an implicit privilege escalation path.
         role: 'user',
       });
       otpRecord.used = true;
@@ -327,8 +317,6 @@ async function passwordLogin(
 
 export const login = (req: Request, res: Response, next: NextFunction) => passwordLogin(req, res, next, false);
 export const adminPasswordLogin = (req: Request, res: Response, next: NextFunction) => passwordLogin(req, res, next, true);
-
-/** A Google identity becomes the same application account and session as email sign-in. */
 export const googleLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const errors = validationResult(req);
@@ -341,13 +329,11 @@ export const googleLogin = async (req: Request, res: Response, next: NextFunctio
     if (!user) {
       user = await User.findOne<IUser>({ email: identity.email }).select('+googleId +password');
       if (user) {
-        // Email matching alone never links credentials or elevates an administrator.
         if (user.role !== 'user' || user.googleId) throw new UnauthorizedError('Use your existing sign-in method for this account.');
         await releaseExpiredBan(user); assertNotBanned(user);
         if (!(await isAccountWritable(user._id))) throw new UnauthorizedError('Account deletion is in progress');
         if (typeof req.body.password !== 'string' || !req.body.password) throw new AppError('Enter your existing HappiNotes password to connect this Google account.', 409);
         if (!user.password || !(await bcrypt.compare(req.body.password, user.password))) throw new UnauthorizedError('The existing account password is incorrect.');
-        // Check the existing security policy before modifying the linked account.
         await checkVpnLogin(user, req.body.deviceSecurity, req.ip);
         const linked = await User.findOneAndUpdate<IUser>({ _id: user._id, password: user.password, googleId: { $exists: false }, blocked: { $ne: true }, $or: [{ deletionState: 'active' }, { deletionState: { $exists: false } }] },
           { $set: { googleId: identity.subject, googleLinked: true, ...(identity.photoUrl ? { profileImageUrl: identity.photoUrl } : {}) } }, { new: true }).select('+googleId +password');
@@ -360,7 +346,6 @@ export const googleLogin = async (req: Request, res: Response, next: NextFunctio
           created = true;
         } catch (error) {
           if ((error as { code?: number }).code !== 11000) throw error;
-          // A concurrent Google sign-up can only reuse the same verified subject.
           user = await User.findOne<IUser>({ googleId: identity.subject }).select('+googleId +password');
           if (!user) throw new AppError('An account already exists. Please try signing in again.', 409);
         }
@@ -370,7 +355,6 @@ export const googleLogin = async (req: Request, res: Response, next: NextFunctio
     await releaseExpiredBan(user); assertNotBanned(user);
     if (!(await isAccountWritable(user._id))) throw new UnauthorizedError('Account deletion is in progress');
     const installationKey = await checkVpnLogin(user, req.body.deviceSecurity, req.ip);
-    // Profile updates never replace purchases, subscriptions, passwords or account email.
     if (identity.photoUrl !== user.profileImageUrl) {
       await User.updateOne({ _id: user._id, googleId: identity.subject, blocked: { $ne: true }, $or: [{ deletionState: 'active' }, { deletionState: { $exists: false } }] }, identity.photoUrl ? { $set: { profileImageUrl: identity.photoUrl } } : { $unset: { profileImageUrl: 1 } });
       user.profileImageUrl = identity.photoUrl;
@@ -426,7 +410,6 @@ export const verifyEmailOtp = async (req: Request, res: Response, next: NextFunc
       expiresAt: { $gt: now },
       $or: [
         { attempts: { $lt: MAX_EMAIL_OTP_ATTEMPTS } },
-        // Older OTP documents predate the attempts field; treat them as zero.
         { attempts: { $exists: false } },
       ],
     };
@@ -440,8 +423,6 @@ export const verifyEmailOtp = async (req: Request, res: Response, next: NextFunc
     const otpMatches = storedHash.length === suppliedHash.length &&
       crypto.timingSafeEqual(storedHash, suppliedHash);
     if (!otpMatches) {
-      // Increment this exact challenge in MongoDB. Conditional $inc prevents
-      // parallel bad guesses from bypassing or exceeding the attempt limit.
       await Otp.findOneAndUpdate(
         { _id: candidate._id, ...activeChallenge },
         { $inc: { attempts: 1 } },
@@ -449,9 +430,6 @@ export const verifyEmailOtp = async (req: Request, res: Response, next: NextFunc
       );
       return next(new BadRequestError('Invalid or expired OTP'));
     }
-
-    // A conditional atomic claim ensures only one concurrent request can
-    // consume this challenge. It also rechecks expiry and the attempt limit.
     const consumed = await Otp.findOneAndUpdate(
       { _id: candidate._id, ...activeChallenge },
       { $set: { used: true } },
@@ -591,12 +569,9 @@ export const forgotPassword = async (
     try {
       await sendOTPEmail(email, otp);
     } catch {
-      // Keep the response indistinguishable from an unknown email address.
-      // The undelivered code must not remain usable.
       try {
         await PasswordResetToken.deleteOne({ _id: resetToken._id });
       } catch {
-        // Do not expose provider or persistence errors through this endpoint.
       }
     }
 
@@ -685,8 +660,6 @@ export const resetPassword = async (
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-    // A single document update changes the credential and revokes every
-    // previously issued access token atomically.
     const passwordUpdate = await User.updateOne(
       { _id: user._id },
       { $set: { password: hashedPassword }, $unset: { activeLoginSessionId: 1 }, $inc: { sessionVersion: 1 } },
@@ -707,7 +680,6 @@ export const resetPassword = async (
 export async function logout(req: Request, res: Response, next: NextFunction) {
   try {
     if (req.user!.role === 'user') {
-      // A delayed logout from an older login must never revoke the new login.
       const sessionId = req.authSessionId;
       await User.updateOne({ _id: req.user!._id, sessionVersion: req.user!.sessionVersion,
         ...(sessionId ? { activeLoginSessionId: sessionId, 'loginHistory.sessionId': sessionId } : {}),

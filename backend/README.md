@@ -483,11 +483,16 @@ GET  /admin/google-play/apps
 GET  /admin/google-play/apps/:packageName
 GET  /admin/google-play/apps/:packageName/releases
 GET  /admin/google-play/apps/:packageName/tracks
+GET  /admin/google-play/apps/:packageName/screenshots?language=en-US
+PUT  /admin/google-play/apps/:packageName/screenshots/:language/:type/:imageId
+DELETE /admin/google-play/apps/:packageName/screenshots/:language/:type/:imageId
 GET  /admin/google-play/apps/:packageName/reviews
 GET  /admin/google-play/apps/:packageName/analytics
 GET  /admin/google-play/sync-status
 POST /admin/google-play/sync
 ```
+
+Screenshot writes require **Manage store presence** for the configured app. For replacement, send a multipart form with a JPEG or PNG file in the `image` field. The backend removes the selected image and uploads the replacement in one Google Play edit.
 
 Every endpoint requires the existing admin JWT and is rate limited. The service
 account is read only by the backend; the browser receives only a masked email,

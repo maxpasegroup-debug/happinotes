@@ -1,8 +1,3 @@
-/**
- * Explicit provisioning alternative for the Mongoose autoIndex startup path.
- * Run only through an approved deployment migration process; this task does
- * not execute it. The collection is intentionally never TTL-expired.
- */
 exports.up = async function up(db) {
   const collection = db.collection('store_notification_inbox');
   await collection.createIndex(

@@ -99,3 +99,62 @@ test('Google Play status and credential metadata are safe for the admin UI', () 
   assert.equal(play.maskServiceAccountEmail('happinotes-play@happinotes-cd8f6.iam.gserviceaccount.com'), 'ha…@happinotes-cd8f6.iam.gserviceaccount.com');
   assert.equal(play.maskServiceAccountEmail('not-an-email'), undefined);
 });
+
+test('listing screenshots preserve Google order, isolate languages and clean up temporary edits', async t => {
+  const pkg = 'com.example.gallery';
+  const env = { GOOGLE_PLAY_PACKAGE_NAMES: pkg, GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'test@example.com', private_key: 'test' }) };
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  play.clearGooglePlayCache();
+  t.after(() => play.clearGooglePlayCache());
+  t.mock.method(require('google-auth-library').GoogleAuth.prototype, 'getClient', async () => ({
+    getAccessToken: async () => ({ token: 'test' }),
+  }));
+  const images = ['b', 'a'].map(id => ({ id, url: 'https://example.com/' + id }));
+  let open = false, opened = 0, denied = false;
+  let languages = ['fr-FR', 'en-US'];
+  t.mock.method(global, 'fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    if (options.method === 'POST') {
+      assert.equal(open, false);
+      open = true;
+      opened++;
+      return Response.json({ id: 'snapshot' });
+    }
+    assert.ok(open);
+    if (options.method === 'DELETE') {
+      open = false;
+      return new Response(null, { status: 204 });
+    }
+    if (path.endsWith('/listings')) return Response.json({ listings: languages.map(language => ({ language })) });
+    if (path.endsWith('/wearScreenshots') && denied) return Response.json({}, { status: 403 });
+    return Response.json(path.endsWith('/fr-FR/phoneScreenshots') ? { images } : {});
+  });
+  const [fr, en] = await Promise.all([play.getListingScreenshots(pkg), play.getListingScreenshots(pkg, 'en-US')]);
+  assert.equal(fr.language, 'fr-FR');
+  assert.deepEqual(fr.groups.find(group => group.type === 'phoneScreenshots').images, images);
+  assert.deepEqual(fr.languages, languages);
+  assert.ok(en.groups.every(group => !group.images.length && !group.error));
+  assert.equal(open, false);
+  await play.getListingScreenshots(pkg);
+  assert.equal(opened, 2);
+  play.clearGooglePlayCache();
+  denied = true;
+  const partial = await play.getListingScreenshots(pkg);
+  assert.match(partial.groups.find(group => group.type === 'wearScreenshots').error, /denied/);
+  assert.deepEqual(partial.groups[0].images, images);
+  denied = false;
+  assert.ok((await play.getListingScreenshots(pkg)).groups.every(group => !group.error));
+  await assert.rejects(play.getListingScreenshots(pkg, 'de-DE'), /no Google Play listing/);
+  assert.equal(open, false);
+  languages = [];
+  play.clearGooglePlayCache();
+  assert.deepEqual(await play.getListingScreenshots(pkg), { languages: [], language: null, groups: [] });
+  const before = opened;
+  await assert.rejects(play.getListingScreenshots('com.other.app'), /not configured/);
+  await assert.rejects(play.getListingScreenshots(pkg, '../tracks'), /Invalid listing language/);
+  assert.equal(opened, before);
+});

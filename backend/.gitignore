@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+.env.example
 credentials/
 *.log
 .DS_Store
+.local-mongodb

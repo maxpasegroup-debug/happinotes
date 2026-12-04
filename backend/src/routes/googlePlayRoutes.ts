@@ -1,12 +1,16 @@
 import { Router } from 'express';
+import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { authenticate, requireAdmin } from '../middleware';
-import { BadRequestError } from '../utils/errors';
+import { AppError, BadRequestError } from '../utils/errors';
 import {
+  changeListingScreenshot,
+  screenshotByteLimit,
   getAnalytics,
   getApp,
   getApps,
   getConnectionStatus,
+  getListingScreenshots,
   getOverview,
   getReleases,
   getReviews,
@@ -50,6 +54,41 @@ router.get('/apps/:packageName/releases', async (req, res, next) => {
 
 router.get('/apps/:packageName/tracks', async (req, res, next) => {
   try { res.json(await getReleases(packageName(req))); } catch (error) { next(error); }
+});
+
+router.get('/apps/:packageName/screenshots', async (req, res, next) => {
+  try {
+    const language = req.query.language;
+    if (language !== undefined && typeof language !== 'string') throw new BadRequestError('Invalid listing language.');
+    res.json(await getListingScreenshots(packageName(req), language));
+  } catch (error) { next(error); }
+});
+
+const screenshotPath = '/apps/:packageName/screenshots/:language/:type/:imageId';
+const screenshotUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fields: 0, fileSize: screenshotByteLimit + 1 },
+}).single('image');
+
+router.put(screenshotPath, (req, res, next) => {
+  screenshotUpload(req, res, error => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_FILE_SIZE') return next(new AppError('Choose an image up to 8 MB.', 413));
+    next(new BadRequestError('Attach a single JPEG or PNG screenshot.'));
+  });
+}, async (req, res, next) => {
+  try {
+    if (!req.file) throw new BadRequestError('Choose a replacement screenshot.');
+    const { language, type, imageId } = req.params;
+    res.json(await changeListingScreenshot(packageName(req), language, type, imageId, req.file));
+  } catch (error) { next(error); }
+});
+
+router.delete(screenshotPath, async (req, res, next) => {
+  try {
+    const { language, type, imageId } = req.params;
+    res.json(await changeListingScreenshot(packageName(req), language, type, imageId));
+  } catch (error) { next(error); }
 });
 
 router.get('/apps/:packageName/reviews', async (req, res, next) => {

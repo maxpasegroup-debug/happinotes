@@ -22,8 +22,6 @@ const LIFEBOOK_UPDATE_FIELDS = [
   'conclusion',
   'status',
 ] as const;
-
-/** GET /admin/stats */
 export const getAdminStats = async (
   _req: Request,
   res: Response,
@@ -64,7 +62,6 @@ export const getAdminStats = async (
   }
 };
 
-/** POST /admin/notify — broadcast an in-app notification to connected clients. */
 export const sendNotification = async (
   req: Request,
   res: Response,
@@ -200,7 +197,6 @@ function formatUserForAdmin(doc: Record<string, unknown>): Record<string, unknow
   return out;
 }
 
-/** GET /admin/users — account and subscription metadata; exclude password */
 export const getUsers = async (
   _req: Request,
   res: Response,
@@ -303,7 +299,6 @@ export const createBook = async (
   }
 };
 
-/** PUT /admin/books/:id — update lifebook; do not allow updating status */
 export const updateBook = async (
   req: Request,
   res: Response,
@@ -368,7 +363,6 @@ export const updateBook = async (
   }
 };
 
-/** DELETE /admin/books/:id */
 export const deleteBook = async (
   req: Request,
   res: Response,
@@ -384,7 +378,6 @@ export const deleteBook = async (
   }
 };
 
-/** PATCH /admin/books/:id/status — update only status */
 export const updateBookStatus = async (
   req: Request,
   res: Response,
@@ -424,7 +417,6 @@ export const updateBookStatus = async (
   }
 };
 
-/** Existing dashboard actions share the guarded moderation workflow. */
 export const blockUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   req.body = { action: 'permanent', reason: 'Blocked from the admin dashboard' };
   await moderateUser(req, res, next);

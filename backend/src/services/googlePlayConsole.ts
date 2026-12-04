@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleAuth } from 'google-auth-library';
+import { validateImageUpload, type UploadCandidate } from '../utils/mediaValidation';
 import { BadRequestError, AppError } from '../utils/errors';
 
 const ANDROID_PUBLISHER_ORIGIN = 'https://androidpublisher.googleapis.com/androidpublisher/v3';
+const ANDROID_UPLOAD_ORIGIN = 'https://androidpublisher.googleapis.com/upload/androidpublisher/v3';
 const REPORTING_ORIGIN = 'https://playdeveloperreporting.googleapis.com/v1beta1';
 const ANDROID_SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 const REPORTING_SCOPE = 'https://www.googleapis.com/auth/playdeveloperreporting';
@@ -175,8 +177,11 @@ async function googleFetch<T>(origin: string, requestPath: string, init: Request
   let parsed: unknown;
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
   if (!response.ok) {
+    const details = (parsed as { error?: { details?: {reason?: string}[] } } | null)?.error?.details;
+    if (Array.isArray(details) && details.some(detail => detail?.reason === 'CHANGES_ALREADY_IN_REVIEW')) {
+      throw new AppError('This app already has changes under review. Wait for the review to finish before changing screenshots.', 409);
+    }
     if (origin === REPORTING_ORIGIN && response.status === 403) {
-      const details = (parsed as { error?: { details?: {reason?: string}[] } } | null)?.error?.details;
       const disabled = Array.isArray(details) && details.some(detail => detail?.reason === 'SERVICE_DISABLED');
       const message = disabled
         ? 'Enable the Google Play Developer Reporting API in the Google Cloud project used by the backend.'
@@ -221,12 +226,53 @@ function normalizeRelease(track: string, raw: JsonRecord): GooglePlayRelease {
   };
 }
 
-async function fetchTracks(packageName: string): Promise<GooglePlayTrack[]> {
-  const edit = await googleFetch<JsonRecord>(ANDROID_PUBLISHER_ORIGIN, `/applications/${encodeURIComponent(packageName)}/edits`, { method: 'POST', body: '{}' });
-  const editId = asString(edit.id);
-  if (!editId) throw new AppError('Google Play returned an edit without an ID.', 502);
+const pendingPlayEdits = new Map<string, Promise<void>>();
+
+async function withPlayEdit<T>(pkg: string, operation: (path: string) => Promise<T>, commitChanges = false): Promise<T> {
+  // Opening a second edit for the same app and identity invalidates the first.
+  const previous = pendingPlayEdits.get(pkg) ?? Promise.resolve();
+  const task = previous.then(async () => {
+    const editsPath = `/applications/${encodeURIComponent(pkg)}/edits`;
+    const edit = await googleFetch<JsonRecord>(ANDROID_PUBLISHER_ORIGIN, editsPath, { method: 'POST', body: '{}', signal: AbortSignal.timeout(15000) });
+    const id = asString(edit?.id);
+    if (!id) throw new AppError('Google Play returned an edit without an ID.', 502);
+    const path = `${editsPath}/${encodeURIComponent(id)}`;
+    let committed = false;
+    try {
+      const result = await operation(path);
+      if (commitChanges) {
+        try {
+          const saved = await googleFetch<{ id: string }>(ANDROID_PUBLISHER_ORIGIN, path + ':commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW',
+            { method: 'POST', signal: AbortSignal.timeout(30000) });
+          if (saved?.id !== id) throw new Error('Missing commit confirmation');
+          committed = true;
+        } catch (error) {
+          if (error instanceof AppError && error.statusCode < 500) throw error;
+          if (error && typeof error === 'object' && 'googleStatus' in error && Number(error.googleStatus) < 500) throw error;
+          throw new AppError('Google Play could not confirm whether the change was saved. Refresh the screenshots before trying again.', 502);
+        }
+      }
+      return result;
+    } finally {
+      if (!committed) {
+        try {
+          await googleFetch(ANDROID_PUBLISHER_ORIGIN, path, { method: 'DELETE', signal: AbortSignal.timeout(8000) });
+        } catch { /* An abandoned edit expires on Google Play. */ }
+      }
+    }
+  });
+  const tail = task.then(() => {}, () => {});
+  pendingPlayEdits.set(pkg, tail);
   try {
-    const result = await googleFetch<JsonRecord>(ANDROID_PUBLISHER_ORIGIN, `/applications/${encodeURIComponent(packageName)}/edits/${encodeURIComponent(editId)}/tracks`);
+    return await task;
+  } finally {
+    if (pendingPlayEdits.get(pkg) === tail) pendingPlayEdits.delete(pkg);
+  }
+}
+
+async function fetchTracks(packageName: string): Promise<GooglePlayTrack[]> {
+  return withPlayEdit(packageName, async path => {
+    const result = await googleFetch<JsonRecord>(ANDROID_PUBLISHER_ORIGIN, path + '/tracks', { signal: AbortSignal.timeout(15000) });
     const tracks = Array.isArray(result.tracks) ? result.tracks : [];
     return tracks.map(item => {
       const raw = (item && typeof item === 'object' ? item : {}) as JsonRecord;
@@ -234,9 +280,90 @@ async function fetchTracks(packageName: string): Promise<GooglePlayTrack[]> {
       const releases = Array.isArray(raw.releases) ? raw.releases.map(value => normalizeRelease(track, (value && typeof value === 'object' ? value : {}) as JsonRecord)) : [];
       return { track, releases };
     });
-  } finally {
-    try { await googleFetch<JsonRecord>(ANDROID_PUBLISHER_ORIGIN, `/applications/${encodeURIComponent(packageName)}/edits/${encodeURIComponent(editId)}`, { method: 'DELETE' }); } catch { /* cleanup failure does not hide the real read result */ }
+  });
+}
+
+export const screenshotByteLimit = 8 * 1024 * 1024;
+const listingLanguage = /^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8}){0,5}$/;
+const screenshotTypes = ['phoneScreenshots', 'sevenInchScreenshots', 'tenInchScreenshots', 'tvScreenshots', 'wearScreenshots'] as const;
+type StoreScreenshot = { id: string; url: string };
+type ScreenshotGroup = { type: typeof screenshotTypes[number]; images: StoreScreenshot[]; error?: string };
+type ListingScreenshots = { languages: string[]; language: string | null; groups: ScreenshotGroup[] };
+
+export async function getListingScreenshots(packageName: string, requested?: string): Promise<ListingScreenshots> {
+  const pkg = packageOrThrow(packageName);
+  if (requested !== undefined && !listingLanguage.test(requested)) {
+    throw new BadRequestError('Invalid listing language.');
   }
+  const key = `screenshots:${pkg}:${requested ?? ''}`;
+  const cached = getCached<ListingScreenshots>(key);
+  if (cached) return cached;
+  return withPlayEdit(pkg, async path => {
+    const listings = await googleFetch<{ listings?: { language: string }[] }>(
+      ANDROID_PUBLISHER_ORIGIN, path + '/listings', { signal: AbortSignal.timeout(15000) });
+    const languages = [...new Set((listings.listings ?? []).map(item => item.language).filter(Boolean))];
+    if (requested && !languages.includes(requested)) throw new BadRequestError('This language has no Google Play listing.');
+    const language = requested ?? languages[0] ?? null;
+    const groups: ScreenshotGroup[] = language ? await Promise.all(screenshotTypes.map(async type => {
+      try {
+        const data = await googleFetch<{ images?: StoreScreenshot[] }>(
+          ANDROID_PUBLISHER_ORIGIN, `${path}/listings/${encodeURIComponent(language)}/${type}`, { signal: AbortSignal.timeout(15000) });
+        const images = (data.images ?? []).filter(image => typeof image.url === 'string' && /^https:\/\//i.test(image.url))
+          .map(({ id, url }) => ({ id, url }));
+        return { type, images };
+      } catch (error) {
+        return { type, images: [], error: checkFailure(error) };
+      }
+    })) : [];
+    const result = { language, languages, groups };
+    return groups.some(group => group.error) ? result : putCached(key, result);
+  });
+}
+
+export async function changeListingScreenshot(pkgName: string, language: string, type: string, imageId: string, replacement?: UploadCandidate) {
+  const pkg = packageOrThrow(pkgName);
+  if (!listingLanguage.test(language)) throw new BadRequestError('Invalid listing language.');
+  if (!screenshotTypes.some(item => item === type)) throw new BadRequestError('Invalid screenshot device type.');
+  // Image IDs are opaque. Exclude path separators and dot segments before using one in a request.
+  if (!imageId || imageId.length > 512 || /[\s/\\]/.test(imageId) || imageId === '.' || imageId === '..') {
+    throw new BadRequestError('Invalid screenshot ID.');
+  }
+  if (replacement) {
+    if (replacement.buffer.length > screenshotByteLimit) throw new AppError('Choose an image up to 8 MB.', 413);
+    if (!['image/png', 'image/jpeg'].includes(replacement.mimetype) || validateImageUpload(replacement)) {
+      throw new BadRequestError('Choose a valid JPEG or PNG screenshot.');
+    }
+  }
+  try {
+    await withPlayEdit(pkg, async editPath => {
+      const group = `${editPath}/listings/${encodeURIComponent(language)}/${type}`;
+      const current = await googleFetch<{ images?: StoreScreenshot[] }>(ANDROID_PUBLISHER_ORIGIN, group, { signal: AbortSignal.timeout(15000) });
+      if (!current?.images?.some(image => image.id === imageId)) {
+        throw new AppError('This screenshot has changed or was removed. Refresh the gallery and select it again.', 409);
+      }
+      // Stage the removal first so a full device group has room for the upload.
+      await googleFetch(ANDROID_PUBLISHER_ORIGIN, group + '/' + encodeURIComponent(imageId), { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+      if (replacement) {
+        const uploaded = await googleFetch<{ image?: { id?: string } }>(ANDROID_UPLOAD_ORIGIN, group + '?uploadType=media', {
+          method: 'POST', headers: { 'Content-Type': replacement.mimetype }, body: new Uint8Array(replacement.buffer),
+          signal: AbortSignal.timeout(60000),
+        });
+        if (!uploaded?.image?.id) throw new AppError('Google Play did not confirm the replacement upload.', 502);
+      }
+    }, true);
+  } catch (error) {
+    const status = error && typeof error === 'object' && 'googleStatus' in error ? error.googleStatus : undefined;
+    if (status === 401 || status === 403) throw new AppError('Google Play denied the change. Check the service account credentials and Manage store presence permission for this app.', 403);
+    if (status === 409 || status === 410 || status === 404) throw new AppError('The Google Play listing changed. Refresh the gallery and select the screenshot again.', 409);
+    if (status === 400) throw new BadRequestError('Google Play rejected the change. Check the screenshot and the listing requirements in Play Console.');
+    throw error;
+  } finally {
+    // Also reconcile an outdated selection or a lost commit response.
+    for (const key of cache.keys()) {
+      if (key.startsWith(`screenshots:${pkg}:`)) cache.delete(key);
+    }
+  }
+  return { success: true };
 }
 
 function latestRelease(tracks: GooglePlayTrack[]): GooglePlayRelease | undefined {
