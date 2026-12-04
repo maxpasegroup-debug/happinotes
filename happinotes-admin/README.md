@@ -352,7 +352,7 @@ being replaced with sample statuses. Review search/rating filters, release-track
 inspection, connection metadata, cache/sync controls and loading/error/empty
 states are included.
 
-The **Screenshots** tab displays uploaded images by app, listing language and device. Open an image for a full preview, or use **Replace** or **Delete** on its card. A replacement goes to the end of that device group. To enable editing, grant the backend service account **Manage store presence** for the app. [Google Play permission reference](https://support.google.com/googleplay/android-developer/answer/9844686)
+The **Screenshots** tab displays uploaded images by app, listing language and device. Select **Add screenshot** in a device group to upload its first or next image. Open an existing image for a full preview, or use **Replace** or **Delete** on its card. A replacement goes to the end of that device group. To enable editing, grant the backend service account **Manage store presence** for the app. [Google Play permission reference](https://support.google.com/googleplay/android-developer/answer/9844686)
 
 The browser receives no Play credentials. Configure
 `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` and `GOOGLE_PLAY_PACKAGE_NAMES` on the

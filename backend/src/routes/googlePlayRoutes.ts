@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { authenticate, requireAdmin } from '../middleware';
@@ -64,30 +64,42 @@ router.get('/apps/:packageName/screenshots', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-const screenshotPath = '/apps/:packageName/screenshots/:language/:type/:imageId';
+const groupPath = '/apps/:packageName/screenshots/:language/:type';
+const screenshotPath = groupPath + '/:imageId';
 const screenshotUpload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 1, fields: 0, fileSize: screenshotByteLimit + 1 },
 }).single('image');
 
-router.put(screenshotPath, (req, res, next) => {
+const readScreenshotUpload: RequestHandler = (req, res, next) => {
   screenshotUpload(req, res, error => {
     if (!error) return next();
     if (error.code === 'LIMIT_FILE_SIZE') return next(new AppError('Choose an image up to 8 MB.', 413));
     next(new BadRequestError('Attach a single JPEG or PNG screenshot.'));
   });
-}, async (req, res, next) => {
+};
+
+router.post(groupPath, readScreenshotUpload, async (req, res, next) => {
+  try {
+    if (!req.file) throw new BadRequestError('Choose a screenshot to upload.');
+    const { language, type } = req.params;
+    const result = await changeListingScreenshot(packageName(req), language, type, { kind: 'add', file: req.file });
+    res.status(201).json(result);
+  } catch (error) { next(error); }
+});
+
+router.put(screenshotPath, readScreenshotUpload, async (req, res, next) => {
   try {
     if (!req.file) throw new BadRequestError('Choose a replacement screenshot.');
     const { language, type, imageId } = req.params;
-    res.json(await changeListingScreenshot(packageName(req), language, type, imageId, req.file));
+    res.json(await changeListingScreenshot(packageName(req), language, type, { kind: 'replace', imageId, file: req.file }));
   } catch (error) { next(error); }
 });
 
 router.delete(screenshotPath, async (req, res, next) => {
   try {
     const { language, type, imageId } = req.params;
-    res.json(await changeListingScreenshot(packageName(req), language, type, imageId));
+    res.json(await changeListingScreenshot(packageName(req), language, type, { kind: 'delete', imageId }));
   } catch (error) { next(error); }
 });
 

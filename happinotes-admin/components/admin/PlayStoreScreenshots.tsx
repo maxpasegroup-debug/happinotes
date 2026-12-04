@@ -23,7 +23,15 @@ type Listing = {
   groups: { type: DeviceType; images: StoreImage[]; error?: string }[];
 };
 
-type Change = { kind: 'replace' | 'delete'; type: DeviceType; language: string; image: StoreImage; label: string };
+const screenshotLimit = 8;
+const screenshotActions = {
+  add: { label: 'Add', method: 'POST', result: 'upload' },
+  replace: { label: 'Replace', method: 'PUT', result: 'replacement' },
+  delete: { label: 'Delete', method: 'DELETE', result: 'deletion' },
+} as const;
+type Change = { type: DeviceType; language: string; label: string } & (
+  { kind: 'add' } | { kind: 'replace' | 'delete'; image: StoreImage }
+);
 type Notice = { color: 'success' | 'warning'; title: string; description?: string };
 
 function Preview({ url, label }: { url: string; label: string }) {
@@ -43,7 +51,8 @@ function ScreenshotDialog({ change, app, token, onClose, onFinish }: {
   onFinish: (notice: Notice) => void;
 }) {
   const replacing = change.kind === 'replace';
-  const action = replacing ? 'Replace' : 'Delete';
+  const uploading = change.kind !== 'delete';
+  const action = screenshotActions[change.kind];
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
@@ -66,21 +75,22 @@ function ScreenshotDialog({ change, app, token, onClose, onFinish }: {
   }
 
   async function submit() {
-    if (submitting.current || (replacing && !file)) return;
+    if (submitting.current || (uploading && !file)) return;
     submitting.current = true;
     setSaving(true);
     setError('');
-    const path = [change.language, change.type, change.image.id].map(encodeURIComponent).join('/');
-    const endpoint = `/admin/google-play/apps/${encodeURIComponent(app.packageName)}/screenshots/${path}`;
+    const path = [change.language, change.type];
+    if (change.kind !== 'add') path.push(change.image.id);
+    const endpoint = `/admin/google-play/apps/${encodeURIComponent(app.packageName)}/screenshots/${path.map(encodeURIComponent).join('/')}`;
     try {
       let body: FormData | undefined;
       if (file) {
         body = new FormData();
         body.append('image', file);
       }
-      const result = await apiRequest<{ success: boolean }>(endpoint, replacing ? 'PUT' : 'DELETE', body, token);
+      const result = await apiRequest<{ success: boolean }>(endpoint, action.method, body, token);
       if (!result?.success) throw new Error('The server returned no confirmation.');
-      onFinish({ color: 'success', title: `Google Play accepted the screenshot ${replacing ? 'replacement' : 'deletion'}.` });
+      onFinish({ color: 'success', title: `Google Play accepted the screenshot ${action.result}.` });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The request could not be completed.';
       if (cause instanceof ApiRequestError && cause.status >= 400 && cause.status < 500 && ![404, 408, 409].includes(cause.status)) {
@@ -98,37 +108,37 @@ function ScreenshotDialog({ change, app, token, onClose, onFinish }: {
     isKeyboardDismissDisabled={saving} hideCloseButton={saving} onClose={() => { if (!submitting.current) onClose(); }}
     classNames={{ base: 'admin-ui border border-divider bg-content1 text-foreground' }}>
     <ModalContent>
-      <ModalHeader>{action} screenshot</ModalHeader>
+      <ModalHeader>{action.label} screenshot</ModalHeader>
       <ModalBody>
         <div>
           <p className="text-sm font-semibold">{change.label} · {change.language}</p>
           <p className="break-all text-sm text-default-600">{app.appName !== app.packageName && `${app.appName} · `}{app.packageName}</p>
         </div>
-        <div className={preview ? 'grid grid-cols-2 gap-3' : ''}>
-          <figure><Image src={change.image.url} alt={change.label} width={300} height={200} unoptimized
+        {(change.kind !== 'add' || preview) && <div className={replacing && preview ? 'grid grid-cols-2 gap-3' : ''}>
+          {change.kind !== 'add' && <figure><Image src={change.image.url} alt={change.label} width={300} height={200} unoptimized
             className="h-40 w-full rounded-lg bg-content2/60 object-contain" />
             {replacing && <figcaption className="mt-1 text-xs text-default-600">Current screenshot</figcaption>}
-          </figure>
-          {preview && <figure><Image key={preview} unoptimized src={preview} alt="Replacement screenshot preview" width={300} height={200}
+          </figure>}
+          {preview && <figure><Image key={preview} unoptimized src={preview} alt={replacing ? 'Replacement screenshot preview' : 'New screenshot preview'} width={300} height={200}
             className="h-40 w-full rounded-lg bg-content2/60 object-contain" onError={() => {
               setFile(null); setPreview(''); setError('This image could not be opened. Choose a valid JPEG or PNG.');
             }} />
-            <figcaption className="mt-1 text-xs text-default-600">Replacement</figcaption>
+            {replacing && <figcaption className="mt-1 text-xs text-default-600">Replacement</figcaption>}
           </figure>}
-        </div>
-        {replacing ? <>
-          <label className="text-sm font-medium">Replacement image
+        </div>}
+        {uploading ? <>
+          <label className="text-sm font-medium">{replacing ? 'Replacement image' : 'New image'}
             <input type="file" accept="image/png,image/jpeg" disabled={saving} onChange={event => selectFile(event.target.files?.[0])}
               className="mt-2 block w-full rounded-lg border border-divider p-2 text-sm file:mr-3 file:rounded-md file:bg-content2 file:px-3 file:py-1" />
           </label>
-          <p className="text-sm text-default-600">Choose a JPEG or PNG up to 8 MiB. Google Play adds the replacement at the end of this device’s screenshot list.</p>
+          <p className="text-sm text-default-600">Choose a JPEG or PNG up to 8 MiB.{replacing && ' Google Play adds the replacement at the end of this device’s screenshot list.'}</p>
         </> : <p className="text-sm text-default-600">Delete this screenshot from the {change.language} store listing on Google Play?</p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </ModalBody>
       <ModalFooter>
         <Button autoFocus variant="flat" isDisabled={saving} onPress={onClose}>Cancel</Button>
-        <Button color={replacing ? 'primary' : 'danger'} isLoading={saving} isDisabled={saving || (replacing && !file)} onPress={submit}>
-          {action} screenshot
+        <Button color={uploading ? 'primary' : 'danger'} isLoading={saving} isDisabled={saving || (uploading && !file)} onPress={submit}>
+          {action.label} screenshot
         </Button>
       </ModalFooter>
     </ModalContent>
@@ -167,7 +177,7 @@ export default function PlayStoreScreenshots({ apps, selected, onSelect, token, 
     return () => { current = false; };
   }, [selected, language, token, request]);
 
-  const groups = listing?.groups.filter(group => group.error || group.images.length) ?? [];
+  const groups = listing?.groups ?? [];
   const activeLanguage = language || listing?.language;
   const app = apps.find(item => item.packageName === selected);
   const retry = <Button size="sm" variant="flat" onPress={() => setAttempt(value => value + 1)}>Retry</Button>;
@@ -189,13 +199,27 @@ export default function PlayStoreScreenshots({ apps, selected, onSelect, token, 
       {loading ? <div role="status"><Spinner size="sm" label="Loading screenshots…" /></div>
         : error ? <Alert color="warning" title="Screenshots unavailable" description={error} endContent={retry} />
         : groups.length ? <>
-          {groups.map(group => <section key={group.type} className="space-y-2">
-            <h3 className="font-semibold">{devices[group.type]}</h3>
+          {groups.map(group => <section key={group.type} className="space-y-3 border-t border-divider pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-semibold">{devices[group.type]}</h3>
+                {!group.error && <p className="text-sm text-default-600">{group.images.length} of {screenshotLimit} screenshots</p>}
+              </div>
+              <Button size="sm" color="primary" variant="flat" startContent={<ActionIcon name="add" />}
+                aria-label={`Add screenshot for ${devices[group.type]}`}
+                isDisabled={!listing?.language || Boolean(group.error) || group.images.length >= screenshotLimit}
+                onPress={() => {
+                  if (listing?.language) {
+                    setNotice(null);
+                    setChange({ kind: 'add', type: group.type, language: listing.language, label: devices[group.type] });
+                  }
+                }}>Add screenshot</Button>
+            </div>
             {group.error ? <p className="text-sm text-default-600">{group.error}</p> :
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+              group.images.length > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                 {group.images.map((image, i) => {
                   const label = `${devices[group.type]} screenshot ${i + 1}`;
-                  const choose = (kind: Change['kind']) => {
+                  const choose = (kind: 'replace' | 'delete') => {
                     if (listing?.language && image.id) {
                       setChange({ kind, image, type: group.type, language: listing.language, label });
                       setNotice(null);

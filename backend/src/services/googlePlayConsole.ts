@@ -290,6 +290,12 @@ type StoreScreenshot = { id: string; url: string };
 type ScreenshotGroup = { type: typeof screenshotTypes[number]; images: StoreScreenshot[]; error?: string };
 type ListingScreenshots = { languages: string[]; language: string | null; groups: ScreenshotGroup[] };
 
+async function getListingLanguages(editPath: string): Promise<string[]> {
+  const result = await googleFetch<{ listings?: { language: string }[] }>(
+    ANDROID_PUBLISHER_ORIGIN, editPath + '/listings', { signal: AbortSignal.timeout(15000) });
+  return [...new Set((result.listings ?? []).map(item => item.language).filter(Boolean))];
+}
+
 export async function getListingScreenshots(packageName: string, requested?: string): Promise<ListingScreenshots> {
   const pkg = packageOrThrow(packageName);
   if (requested !== undefined && !listingLanguage.test(requested)) {
@@ -299,9 +305,7 @@ export async function getListingScreenshots(packageName: string, requested?: str
   const cached = getCached<ListingScreenshots>(key);
   if (cached) return cached;
   return withPlayEdit(pkg, async path => {
-    const listings = await googleFetch<{ listings?: { language: string }[] }>(
-      ANDROID_PUBLISHER_ORIGIN, path + '/listings', { signal: AbortSignal.timeout(15000) });
-    const languages = [...new Set((listings.listings ?? []).map(item => item.language).filter(Boolean))];
+    const languages = await getListingLanguages(path);
     if (requested && !languages.includes(requested)) throw new BadRequestError('This language has no Google Play listing.');
     const language = requested ?? languages[0] ?? null;
     const groups: ScreenshotGroup[] = language ? await Promise.all(screenshotTypes.map(async type => {
@@ -320,35 +324,54 @@ export async function getListingScreenshots(packageName: string, requested?: str
   });
 }
 
-export async function changeListingScreenshot(pkgName: string, language: string, type: string, imageId: string, replacement?: UploadCandidate) {
+type ScreenshotChange =
+  | { kind: 'add'; file: UploadCandidate }
+  | { kind: 'replace'; imageId: string; file: UploadCandidate }
+  | { kind: 'delete'; imageId: string };
+
+export async function changeListingScreenshot(pkgName: string, language: string, type: string, change: ScreenshotChange) {
   const pkg = packageOrThrow(pkgName);
   if (!listingLanguage.test(language)) throw new BadRequestError('Invalid listing language.');
   if (!screenshotTypes.some(item => item === type)) throw new BadRequestError('Invalid screenshot device type.');
   // Image IDs are opaque. Exclude path separators and dot segments before using one in a request.
-  if (!imageId || imageId.length > 512 || /[\s/\\]/.test(imageId) || imageId === '.' || imageId === '..') {
-    throw new BadRequestError('Invalid screenshot ID.');
+  if (change.kind !== 'add') {
+    const { imageId } = change;
+    if (!imageId || imageId.length > 512 || /[\s/\\]/.test(imageId) || imageId === '.' || imageId === '..') {
+      throw new BadRequestError('Invalid screenshot ID.');
+    }
   }
-  if (replacement) {
-    if (replacement.buffer.length > screenshotByteLimit) throw new AppError('Choose an image up to 8 MB.', 413);
-    if (!['image/png', 'image/jpeg'].includes(replacement.mimetype) || validateImageUpload(replacement)) {
+  if (change.kind !== 'delete') {
+    const { file } = change;
+    if (file.buffer.length > screenshotByteLimit) throw new AppError('Choose an image up to 8 MB.', 413);
+    if (!['image/png', 'image/jpeg'].includes(file.mimetype) || validateImageUpload(file)) {
       throw new BadRequestError('Choose a valid JPEG or PNG screenshot.');
     }
   }
   try {
     await withPlayEdit(pkg, async editPath => {
       const group = `${editPath}/listings/${encodeURIComponent(language)}/${type}`;
-      const current = await googleFetch<{ images?: StoreScreenshot[] }>(ANDROID_PUBLISHER_ORIGIN, group, { signal: AbortSignal.timeout(15000) });
-      if (!current?.images?.some(image => image.id === imageId)) {
-        throw new AppError('This screenshot has changed or was removed. Refresh the gallery and select it again.', 409);
+      // Google treats an unsupported listing language as a no-op on image upload.
+      if (change.kind === 'add' && !(await getListingLanguages(editPath)).includes(language)) {
+        throw new AppError('This language no longer has a Google Play listing. Refresh the gallery and choose a listing language.', 409);
       }
-      // Stage the removal first so a full device group has room for the upload.
-      await googleFetch(ANDROID_PUBLISHER_ORIGIN, group + '/' + encodeURIComponent(imageId), { method: 'DELETE', signal: AbortSignal.timeout(15000) });
-      if (replacement) {
+      const current = await googleFetch<{ images?: StoreScreenshot[] }>(ANDROID_PUBLISHER_ORIGIN, group, { signal: AbortSignal.timeout(15000) });
+      const images = current.images ?? [];
+      if (change.kind === 'add') {
+        if (images.length >= 8) throw new AppError('This device group already has eight screenshots. Replace or delete one before adding another.', 409);
+      } else {
+        if (!images.some(image => image.id === change.imageId)) {
+          throw new AppError('This screenshot has changed or was removed. Refresh the gallery and select it again.', 409);
+        }
+        // Stage the removal first so a full device group has room for the replacement.
+        await googleFetch(ANDROID_PUBLISHER_ORIGIN, group + '/' + encodeURIComponent(change.imageId), { method: 'DELETE', signal: AbortSignal.timeout(15000) });
+      }
+      if (change.kind !== 'delete') {
+        const { file } = change;
         const uploaded = await googleFetch<{ image?: { id?: string } }>(ANDROID_UPLOAD_ORIGIN, group + '?uploadType=media', {
-          method: 'POST', headers: { 'Content-Type': replacement.mimetype }, body: new Uint8Array(replacement.buffer),
+          method: 'POST', headers: { 'Content-Type': file.mimetype }, body: new Uint8Array(file.buffer),
           signal: AbortSignal.timeout(60000),
         });
-        if (!uploaded?.image?.id) throw new AppError('Google Play did not confirm the replacement upload.', 502);
+        if (!uploaded?.image?.id) throw new AppError('Google Play did not confirm the screenshot upload.', 502);
       }
     }, true);
   } catch (error) {
