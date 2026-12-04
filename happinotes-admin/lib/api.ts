@@ -75,12 +75,12 @@ export async function apiRequest<T = unknown>(
   body?: unknown,
   token?: string
 ): Promise<T> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = body instanceof FormData ? {} : { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const options: RequestInit = { method, headers };
   if (body !== undefined && method !== "GET") {
-    options.body = JSON.stringify(body);
+    options.body = body instanceof FormData ? body : JSON.stringify(body);
   }
 
   let res: Response;

@@ -5,6 +5,7 @@ import { Alert, Button, Card, CardBody, CardHeader, Chip, Divider, Input, Select
 import { motion, useReducedMotion } from 'framer-motion';
 import { apiRequest, displayError, readErrorMessage } from '@/lib/api';
 
+import PlayStoreScreenshots from '@/components/admin/PlayStoreScreenshots';
 import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 
@@ -14,6 +15,7 @@ const playViews = {
   overview: 'Overview',
   apps: 'Applications',
   releases: 'Releases',
+  screenshots: 'Screenshots',
   subscriptions: 'Subscription plans',
   search: 'Store search',
   submissions: 'Submission activity',
@@ -121,7 +123,7 @@ function GooglePlayDashboard() {
         apiRequest<SyncStatus>('/admin/google-play/sync-status', 'GET', undefined, token),
       ]);
       setOverview(data); setSync(refresh ? (data as Overview & { syncStatus?: SyncStatus }).syncStatus || status : status);
-      setSelectedPackage(current => current || data.apps[0]?.packageName || '');
+      setSelectedPackage(current => data.apps.some(app => app.packageName === current) ? current : data.apps[0]?.packageName || '');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Google Play data is unavailable.'); }
     finally { setBusy(false); setSyncing(false); }
   }, [token]);
@@ -165,6 +167,11 @@ function GooglePlayDashboard() {
       <Tabs aria-label="Google Play Console views" selectedKey={tab} onSelectionChange={key => setTab(String(key))} color="primary" variant="solid" radius="lg" disableAnimation={Boolean(reduce)} classNames={{ base: 'min-w-0 max-w-full', tabList: 'min-w-0 max-w-full flex-nowrap overflow-x-auto overscroll-x-contain gap-1 border border-divider bg-content1 p-1.5', tab: 'h-11 w-auto shrink-0 px-3 sm:px-4', tabContent: 'text-xs font-semibold group-data-[selected=true]:text-primary-foreground', cursor: 'bg-primary', panel: 'w-full min-w-0 px-0 pt-2 sm:pt-4' }}>
         <Tab key="overview" title={<span className="flex items-center gap-2"><MetricIcon name="chart" />{playViews.overview}</span>}><OverviewPanel apps={apps} notes={overview?.statusNotes || []} /></Tab>
         <Tab key="apps" title={<span className="flex items-center gap-2"><MetricIcon name="apps" />{playViews.apps}</span>}><ApplicationsPanel apps={apps} selected={selectedPackage} onSelect={packageName => { setSelectedPackage(packageName); setTab('releases'); }} /></Tab>
+        <Tab key="screenshots" title={playViews.screenshots}>
+          {selectedPackage ? <PlayStoreScreenshots key={selectedPackage} apps={apps} selected={selectedPackage}
+            onSelect={setSelectedPackage} token={token} refreshedAt={overview?.generatedAt} />
+            : busy ? <LoadingCards /> : <Unavailable>{overview ? 'No Google Play apps are configured.' : 'The list of Google Play apps is unavailable.'}</Unavailable>}
+        </Tab>
         <Tab key="releases" title={<span className="flex items-center gap-2"><MetricIcon name="release" />{playViews.releases}</span>}><ReleasesPanel apps={apps} selectedPackage={selectedPackage} selectedApp={selectedApp} releases={releases} onSelect={setSelectedPackage} /><LifecyclePanel app={selectedApp} /></Tab>
         <Tab key="subscriptions" title={playViews.subscriptions}><SubscriptionPlansPanel /></Tab>
         <Tab key="search" title={playViews.search}><StoreSearch token={token} apps={apps} /></Tab>
